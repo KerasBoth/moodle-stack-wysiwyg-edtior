@@ -13,8 +13,14 @@ export interface FormOptions {
   /** Fehlermeldung zurückgeben hält den Dialog offen und zeigt sie an; null = ok. */
   validate?: (values: Record<string, string>) => string | null;
 }
+export interface ChoiceOption { value: string; label: React.ReactNode; detail?: React.ReactNode }
+export interface ChooseOptions {
+  title: string; message?: React.ReactNode; options: ChoiceOption[]; initial?: string; confirmLabel: string;
+}
 export interface Dialogs {
   confirm(o: ConfirmOptions): Promise<boolean>;
+  /** Auswahl einer Möglichkeit (Optionsfelder); null = abgebrochen. */
+  choose(o: ChooseOptions): Promise<string | null>;
   prompt(o: Omit<FormOptions, "fields"> & { label: string; initial?: string; type?: "text" | "password"; mono?: boolean; placeholder?: string }): Promise<string | null>;
   form(o: FormOptions): Promise<Record<string, string> | null>;
 }
@@ -26,7 +32,8 @@ export function isModalOpen(): boolean {
 
 type Item =
   | { id: number; kind: "confirm"; opts: ConfirmOptions; resolve: (v: boolean) => void }
-  | { id: number; kind: "form"; opts: FormOptions; resolve: (v: Record<string, string> | null) => void };
+  | { id: number; kind: "form"; opts: FormOptions; resolve: (v: Record<string, string> | null) => void }
+  | { id: number; kind: "choose"; opts: ChooseOptions; resolve: (v: string | null) => void };
 
 const Ctx = createContext<Dialogs | null>(null);
 
@@ -48,13 +55,16 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   const confirm = useCallback((opts: ConfirmOptions) => new Promise<boolean>((resolve) => {
     setItems((l) => [...l, { id: nextId.current++, kind: "confirm", opts, resolve }]);
   }), []);
+  const choose = useCallback((opts: ChooseOptions) => new Promise<string | null>((resolve) => {
+    setItems((l) => [...l, { id: nextId.current++, kind: "choose", opts, resolve }]);
+  }), []);
   const prompt = useCallback<Dialogs["prompt"]>(async (o) => {
     const { label, initial, type, mono, placeholder, ...rest } = o;
     const r = await form({ ...rest, fields: [{ name: "value", label, initial, type, mono, placeholder }] });
     return r ? r.value : null;
   }, [form]);
 
-  const api = useMemo<Dialogs>(() => ({ confirm, prompt, form }), [confirm, prompt, form]);
+  const api = useMemo<Dialogs>(() => ({ confirm, choose, prompt, form }), [confirm, choose, prompt, form]);
 
   return (
     <Ctx.Provider value={api}>
@@ -62,6 +72,8 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
       {items.map((it) =>
         it.kind === "confirm" ? (
           <ConfirmDialog key={it.id} opts={it.opts} done={(v) => { remove(it.id); it.resolve(v); }} />
+        ) : it.kind === "choose" ? (
+          <ChooseDialog key={it.id} opts={it.opts} done={(v) => { remove(it.id); it.resolve(v); }} />
         ) : (
           <FormDialog key={it.id} opts={it.opts} done={(v) => { remove(it.id); it.resolve(v); }} />
         ),
@@ -79,6 +91,32 @@ function ConfirmDialog({ opts, done }: { opts: ConfirmOptions; done: (v: boolean
         <div className="modal-actions">
           <button type="button" className="btn" onClick={() => done(false)}>{t("common.cancel")}</button>
           <button type="submit" className={opts.danger ? "btn danger" : "btn primary"} autoFocus>{opts.confirmLabel}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function ChooseDialog({ opts, done }: { opts: ChooseOptions; done: (v: string | null) => void }) {
+  const t = useT();
+  const uid = useId();
+  const [value, setValue] = useState(opts.initial ?? opts.options[0]?.value ?? "");
+  return (
+    <Modal title={opts.title} onClose={() => done(null)}>
+      <form onSubmit={(e) => { e.preventDefault(); done(value); }}>
+        {opts.message && <div className="field">{opts.message}</div>}
+        <div className="choice-list" role="radiogroup">
+          {opts.options.map((o, i) => (
+            <label key={o.value} className={`choice${value === o.value ? " on" : ""}`}>
+              <input type="radio" name={uid} value={o.value} checked={value === o.value} autoFocus={value === o.value || (i === 0 && !value)}
+                onChange={() => setValue(o.value)} />
+              <span><b>{o.label}</b>{o.detail && <small>{o.detail}</small>}</span>
+            </label>
+          ))}
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={() => done(null)}>{t("common.cancel")}</button>
+          <button type="submit" className="btn primary">{opts.confirmLabel}</button>
         </div>
       </form>
     </Modal>

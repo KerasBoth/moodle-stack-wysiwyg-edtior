@@ -62,6 +62,13 @@ export default {
     tests: "Test e varianti",
     xml: "XML",
   },
+  download: {
+    title: "Scarica XML",
+    question: "Il file contiene più domande. Cosa vuoi scaricare?",
+    all: { one: "Tutte le domande del file ({count})", other: "Tutte le domande del file ({count})" },
+    one: "Solo la domanda attuale: {name}",
+    confirm: "Scarica",
+  },
   msg: {
     noStackQuestion: "Il file non contiene alcuna domanda STACK",
     loaded: "{name} caricato – {questions}",

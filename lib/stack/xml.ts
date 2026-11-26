@@ -342,6 +342,20 @@ export function writeQuestion(q: StackQuestion): string {
   return s;
 }
 
+/**
+ * Nur ein Eintrag der Datei (z. B. eine Aufgabe zum Herunterladen). Die zuletzt davor stehende
+ * Moodle-Kategorie (<question type="category">) bleibt erhalten, damit der Import am selben Ort landet.
+ */
+export function quizWithOnly(quiz: Quiz, index: number): Quiz {
+  const item = quiz.items[index];
+  if (!item) return { items: [] };
+  let category: QuizItem | undefined;
+  for (const it of quiz.items.slice(0, index)) {
+    if (it.kind === "raw" && /^<question\b[^>]*\btype\s*=\s*["']category["']/.test(it.xml.trim())) category = it;
+  }
+  return { items: category ? [category, item] : [item] };
+}
+
 export function writeQuiz(quiz: Quiz): string {
   let s = '<?xml version="1.0" encoding="UTF-8"?>\n<quiz>\n';
   for (const it of quiz.items) {

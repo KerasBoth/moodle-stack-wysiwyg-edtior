@@ -62,6 +62,13 @@ export default {
     tests: "Testy a varianty",
     xml: "XML",
   },
+  download: {
+    title: "Stiahnuť XML",
+    question: "Súbor obsahuje viac otázok. Čo sa má stiahnuť?",
+    all: { one: "Všetky otázky v súbore ({count})", few: "Všetky otázky v súbore ({count})", other: "Všetky otázky v súbore ({count})" },
+    one: "Iba aktuálna otázka: {name}",
+    confirm: "Stiahnuť",
+  },
   msg: {
     noStackQuestion: "Súbor neobsahuje žiadnu otázku STACK",
     loaded: "{name} načítaný – {questions}",

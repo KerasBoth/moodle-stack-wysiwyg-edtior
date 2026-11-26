@@ -62,6 +62,13 @@ export default {
     tests: "Tests & Varianten",
     xml: "XML",
   },
+  download: {
+    title: "XML herunterladen",
+    question: "Die Datei enthält mehrere Aufgaben. Was soll heruntergeladen werden?",
+    all: { one: "Alle Aufgaben der Datei ({count})", other: "Alle Aufgaben der Datei ({count})" },
+    one: "Nur die aktuelle Aufgabe: {name}",
+    confirm: "Herunterladen",
+  },
   msg: {
     noStackQuestion: "Die Datei enthält keine STACK-Aufgabe",
     loaded: "{name} geladen – {questions}",

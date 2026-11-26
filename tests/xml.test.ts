@@ -24,3 +24,21 @@ test("sample XML round-trips without loss", () => {
   const again = parseQuiz(writeQuiz(quiz));
   assert.deepEqual(strip(again), strip(quiz));
 });
+
+test("quizWithOnly keeps one question and the Moodle category before it", async () => {
+  const { quizWithOnly } = await import("../lib/stack/xml.ts");
+  const f = readdirSync("xml").find((x) => x.endsWith(".xml"))!;
+  const one = parseQuiz(readFileSync(`xml/${f}`, "utf8")).items[0];
+  const cat = (name: string) => `<question type="category"><category><text>${name}</text></category></question>`;
+  const src = `<?xml version="1.0"?><quiz>${cat("$course$/A")}${cat("$course$/B")}</quiz>`;
+  const [catA, catB] = parseQuiz(src).items;
+  const second = structuredClone(one);
+  if (second.kind === "stack") second.q.name = "Zweite";
+  const quiz = { items: [catA, one, catB, second] };
+  assert.deepEqual(quizWithOnly(quiz, 1).items, [catA, one]);
+  assert.deepEqual(quizWithOnly(quiz, 3).items, [catB, second]);
+  assert.deepEqual(quizWithOnly({ items: [one, second] }, 1).items, [second]);
+  const xml = writeQuiz(quizWithOnly(quiz, 3));
+  assert.ok(xml.includes("$course$/B") && !xml.includes("$course$/A"));
+  assert.equal(parseQuiz(xml).items.filter((i) => i.kind === "stack").length, 1);
+});

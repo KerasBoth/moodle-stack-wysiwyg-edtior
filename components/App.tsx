@@ -6,7 +6,7 @@ import { editorContext } from "@/lib/editor/context";
 import { type Quiz, type StackQuestion, newQuestion, newUid } from "@/lib/stack/model";
 import { type IssueArea, type PreviewBuild, buildPreview } from "@/lib/stack/preview";
 import { type CasRequest, type CasResult, casExpressions } from "@/lib/stack/maximaprogram";
-import { parseQuiz, writeQuiz } from "@/lib/stack/xml";
+import { parseQuiz, quizWithOnly, writeQuiz } from "@/lib/stack/xml";
 import type { Category, FileFull, FileInfo, FileRole, User } from "@/lib/server/store";
 import { api, ApiError } from "@/lib/client/api";
 import {
@@ -474,21 +474,47 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
   const readOnly = file?.role === "read";
   const shared = !!file && file.role !== "owner";
 
-  const download = useCallback((name?: string) => {
-    const blob = new Blob([xmlText()], { type: "application/xml" });
+  /** Bei mehreren Aufgaben in der Datei: alle oder nur die aktuelle herunterladen? null = abgebrochen. */
+  const askDownloadScope = useCallback(async (): Promise<"all" | "one" | null> => {
+    if (stackItems.length < 2) return "all";
+    const all = fileName ?? fileNameFromTitle(q?.name ?? "");
+    const r = await dialogs.choose({
+      title: t("editor.download.title"),
+      message: t("editor.download.question"),
+      options: [
+        { value: "all", label: t("editor.download.all", { count: stackItems.length }), detail: all },
+        { value: "one", label: t("editor.download.one", { name: q?.name || t("editor.sidebar.unnamed") }), detail: fileNameFromTitle(q?.name ?? "") },
+      ],
+      confirmLabel: t("editor.download.confirm"),
+    });
+    return r === "all" || r === "one" ? r : null;
+  }, [stackItems.length, fileName, q, dialogs, t]);
+
+  const download = useCallback((scope: "all" | "one" = "all", name?: string) => {
+    const one = scope === "one" && current;
+    const content = one ? writeQuiz(quizWithOnly(quiz, current.idx)) : xmlText();
+    const blob = new Blob([content], { type: "application/xml" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = name ?? fileName ?? `${(q?.name ?? "stack").replace(/[^\w-]+/g, "_")}.xml`;
+    a.download = one ? fileNameFromTitle(q?.name ?? "") : name ?? fileName ?? fileNameFromTitle(q?.name ?? "");
     a.click();
     URL.revokeObjectURL(a.href);
-  }, [xmlText, fileName, q]);
+  }, [xmlText, fileName, q, quiz, current]);
 
-  /** Erst in der Datenbank speichern, dann die XML-Datei für den Moodle-Import herunterladen. */
+  /** XML herunterladen (ohne Speichern), bei mehreren Aufgaben mit Auswahl. */
+  const downloadWithChoice = useCallback(async () => {
+    const scope = await askDownloadScope();
+    if (scope) download(scope);
+  }, [askDownloadScope, download]);
+
+  /** Erst in der Datenbank speichern (immer die ganze Datei), dann die XML-Datei für den Moodle-Import herunterladen. */
   const saveAndDownload = useCallback(async () => {
-    if (file?.role === "read") { download(); return; }
+    const scope = await askDownloadScope();
+    if (!scope) return;
+    if (file?.role === "read") { download(scope); return; }
     const saved = await saveToServer();
-    if (saved) download(saved.name);
-  }, [file?.role, saveToServer, download]);
+    if (saved) download(scope, saved.name);
+  }, [file?.role, saveToServer, download, askDownloadScope]);
 
   const copyXml = useCallback(async () => {
     await navigator.clipboard.writeText(xmlText());
@@ -629,7 +655,7 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
                 <button className="mi" disabled={readOnly || saving} onClick={() => { setMenu(null); saveToServer(); }}><span><IconSave /> {t("common.save")}</span><kbd>{t("editor.keys.save")}</kbd></button>
                 <button className="mi" onClick={() => { setMenu(null); setSaveAs(true); }}><span><IconSave /> {t("editor.menu.saveAs")}</span></button>
                 {readOnly ? (
-                  <button className="mi" onClick={() => { setMenu(null); download(); }}><span><IconDownload /> {t("editor.menu.download")}</span><kbd>{t("editor.keys.saveAndDownload")}</kbd></button>
+                  <button className="mi" onClick={() => { setMenu(null); downloadWithChoice(); }}><span><IconDownload /> {t("editor.menu.download")}</span><kbd>{t("editor.keys.saveAndDownload")}</kbd></button>
                 ) : (
                   <button className="mi" onClick={() => { setMenu(null); saveAndDownload(); }}><span><IconDownload /> {t("editor.menu.saveAndDownload")}</span><kbd>{t("editor.keys.saveAndDownload")}</kbd></button>
                 )}
@@ -733,7 +759,7 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
           {props && section === "feedback" && <FeedbackSection {...props} />}
           {props && section === "options" && <OptionsSection {...props} />}
           {props && section === "tests" && <TestsSection {...props} />}
-          {props && section === "xml" && <XmlSection {...props} xml={xmlText()} onCopy={copyXml} onDownload={() => download()} />}
+          {props && section === "xml" && <XmlSection {...props} xml={xmlText()} onCopy={copyXml} onDownload={downloadWithChoice} />}
         </main>
 
         {showPreview && <div className="resizer" onPointerDown={onResize} />}

@@ -62,6 +62,13 @@ export default {
     tests: "Tests & variants",
     xml: "XML",
   },
+  download: {
+    title: "Download XML",
+    question: "The file contains several questions. What should be downloaded?",
+    all: { one: "All questions in the file ({count})", other: "All questions in the file ({count})" },
+    one: "Only the current question: {name}",
+    confirm: "Download",
+  },
   msg: {
     noStackQuestion: "The file does not contain a STACK question",
     loaded: "{name} loaded – {questions}",

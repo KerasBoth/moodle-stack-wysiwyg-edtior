@@ -12,6 +12,15 @@ export interface JsxPoint {
   kind: "point"; id: string; name: string; x: string; y: string; color: JsxColor;
   fixed: boolean; snap: string; showLabel: boolean; input: string;
 }
+/** Gleiter: Punkt, der auf einem Funktionsgraphen oder einer Linie/Strecke liegt und nur dort gezogen werden kann. */
+export interface JsxGlider {
+  kind: "glider"; id: string; name: string;
+  /** Startlage (JSXGraph setzt den Gleiter auf den nächsten Punkt der Kurve) */
+  x: string; y: string;
+  /** Name des Funktionsgraphen oder der Linie, auf der der Gleiter liegt */
+  on: string;
+  color: JsxColor; showLabel: boolean; input: string;
+}
 export interface JsxSlider {
   kind: "slider"; id: string; name: string; label: string;
   x1: string; y1: string; x2: string; y2: string;
@@ -33,7 +42,12 @@ export interface JsxText {
 export interface JsxCode {
   kind: "code"; id: string; name: string; code: string;
 }
-export type JsxElement = JsxPoint | JsxSlider | JsxFunction | JsxLine | JsxText | JsxCode;
+export type JsxElement = JsxPoint | JsxGlider | JsxSlider | JsxFunction | JsxLine | JsxText | JsxCode;
+
+/** Elemente, auf denen ein Gleiter liegen kann. */
+export const GLIDER_TARGETS: JsxElement["kind"][] = ["function", "line"];
+/** Punktartige Elemente (Koordinaten P_x/P_y in Termen, Endpunkte von Linien, Bindung mit bind_point). */
+export const isPointLike = (e: JsxElement): e is JsxPoint | JsxGlider => e.kind === "point" || e.kind === "glider";
 
 export interface JsxModel {
   version: 1;
@@ -90,6 +104,14 @@ export function newElement(model: JsxModel, kind: JsxElement["kind"]): JsxElemen
       const x = String(+(l + w * (0.6 + 0.12 * (n % 3))).toFixed(2));
       const y = String(+(b + h * (0.6 + 0.12 * Math.floor(n / 3) % 3)).toFixed(2));
       return { kind, id, name: nextName(model, "ABCDEFGHPQRSTUVW".split(""), "P"), x, y, color, fixed: false, snap: "", showLabel: true, input: "" };
+    }
+    case "glider": {
+      // auf dem ersten Funktionsgraphen bzw. der ersten Linie; Startlage in der Mitte
+      const on = model.elements.find((e) => GLIDER_TARGETS.includes(e.kind))?.name ?? "";
+      return {
+        kind, id, name: nextName(model, "GHPQRSTUVW".split(""), "G"), x: String(+(l + w / 2).toFixed(2)), y: String(+(b + h / 2).toFixed(2)),
+        on, color, showLabel: true, input: "",
+      };
     }
     case "slider": {
       const sliders = model.elements.filter((e) => e.kind === "slider").length;
@@ -239,7 +261,8 @@ export function generateJsx(model: JsxModel): GenerateResult {
   const errors: GenerateResult["errors"] = [];
   const bindings: GenerateResult["bindings"] = [];
   const sliders = model.elements.filter((e) => e.kind === "slider").map((e) => e.name);
-  const points = model.elements.filter((e) => e.kind === "point").map((e) => e.name);
+  const points = model.elements.filter(isPointLike).map((e) => e.name);
+  const targets = new Map(model.elements.filter((e) => GLIDER_TARGETS.includes(e.kind)).map((e) => [e.name, e]));
   const names = new Set<string>();
   for (const e of model.elements) {
     if (e.kind === "code") continue;
@@ -301,6 +324,17 @@ export function generateJsx(model: JsxModel): GenerateResult {
         if (e.input) bindings.push({ input: e.input, kind: "point", element: e.name });
         break;
       }
+      case "glider": {
+        if (!targets.has(e.on)) {
+          errors.push({ id: e.id, field: "on", msg: { key: "jsx.errors.pickCurve" } });
+          break;
+        }
+        const attrs = [`name: ${q(e.name)}`, ...colorAttrs(e.color, ["color"]), `size: 4`];
+        if (!e.showLabel) attrs.push("withLabel: false");
+        lines.push(`var ${e.name} = ${bv}.create('glider', [${num(e, "x", e.x)}, ${num(e, "y", e.y)}, ${e.on}], {${attrs.join(", ")}});`);
+        if (e.input) bindings.push({ input: e.input, kind: "point", element: e.name });
+        break;
+      }
       case "function": {
         let body = "0";
         try {
@@ -337,7 +371,7 @@ export function generateJsx(model: JsxModel): GenerateResult {
       }
     }
   }
-  // Ausgeben; ein Regler, den ein früheres Element benötigt, wird direkt davor gesetzt
+  // Ausgeben; ein Regler, den ein früheres Element benötigt, und die Kurve eines Gleiters werden direkt davor gesetzt
   const emitted = new Set<string>();
   const emit = (e: JsxElement) => {
     if (emitted.has(e.id)) return;
@@ -346,6 +380,7 @@ export function generateJsx(model: JsxModel): GenerateResult {
     for (const s of model.elements) {
       if (s.kind === "slider" && !emitted.has(s.id) && s.id !== e.id && new RegExp(`\\b${s.name}\\.Value\\(`).test(text)) emit(s);
     }
+    if (e.kind === "glider") { const c = targets.get(e.on); if (c) emit(c); }
     out.push(...chunks.get(e.id)!);
   };
   for (const e of model.elements) emit(e);

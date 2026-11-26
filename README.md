@@ -40,7 +40,7 @@ Built with Next.js, React, CodeMirror 6, MathJax 3, JSXGraph and MathLive. The u
 ### JSXGraph builder
 
 - Opened from the *Graph* button in the question-text toolbar, with a live preview.
-- Configure the board (size, x/y range, axes, grid, aspect ratio) and add points, sliders, function graphs, segments/lines/arrows and text. Values and terms use Maxima notation (`a*(x-1)^2`, `sqrt(x)`) and may reference slider names, point coordinates (`A_x`) and `{#var#}`.
+- Configure the board (size, x/y range, axes, grid, aspect ratio) and add points, gliders (points that can only be dragged along a function graph or a segment/line, bindable to an input like points), sliders, function graphs, segments/lines/arrows and text. Values and terms use Maxima notation (`a*(x-1)^2`, `sqrt(x)`) and may reference slider names, point coordinates (`A_x`) and `{#var#}`.
 - Points and sliders can be **bound to inputs** — the builder adds the `input-ref-…` attributes and `stack_jxg.bind_*` calls (using `bind_list_of` for several objects on one input) and can create the input field for you, optionally hidden.
 - Elements can be **dragged in the preview** and the new values are written back.
 - Existing graphs — including hand-written ones — are **parsed back into the form**. Anything the builder does not recognise is kept verbatim as a *custom code* element.

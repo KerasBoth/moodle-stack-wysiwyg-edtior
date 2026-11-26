@@ -144,3 +144,56 @@ stack_jxg.bind_point(ans1Ref, A);
     if (again.ok) assert.equal(generateJsx(again.model).code.replace(/\/\*[^*]*stack-editor[^*]*\*\//, ""), out.replace(/\/\*[^*]*stack-editor[^*]*\*\//, ""));
   }
 });
+
+test("glider: code, order after its curve, binding and round trip", () => {
+  const m = newModel();
+  const g = newElement(m, "glider");
+  m.elements.push(g);
+  const f = newElement(m, "function");
+  m.elements.push(f);
+  if (g.kind !== "glider" || f.kind !== "function") throw new Error("Typ");
+  // ohne Kurve: Fehler am Feld „on“
+  assert.deepEqual(generateJsx(m).errors.map((e) => [e.id, e.field]), [[g.id, "on"]]);
+  g.on = f.name;
+  g.input = "ans1";
+  const gen = generateJsx(m);
+  assert.deepEqual(gen.errors, []);
+  // die Kurve steht vor dem Gleiter, obwohl sie im Modell danach kommt
+  assert.ok(gen.code.indexOf(`var ${f.name} = board.create('functiongraph'`) < gen.code.indexOf(`var ${g.name} = board.create('glider', [`));
+  assert.ok(gen.code.includes(`, ${f.name}], {name: '${g.name}'`));
+  assert.ok(gen.code.includes(`stack_jxg.bind_point(ans1Ref, ${g.name});`));
+  assert.deepEqual(gen.bindings, [{ input: "ans1", kind: "point", element: g.name }]);
+  // Koordinaten des Gleiters in Termen (G_x) und als Endpunkt einer Linie
+  const p = newElement(m, "point");
+  m.elements.push(p);
+  const line = newElement(m, "line");
+  if (line.kind === "line" && p.kind === "point") { line.p1 = g.name; line.p2 = p.name; m.elements.push(line); }
+  const t = newElement(m, "text");
+  if (t.kind === "text") { t.x = `${g.name}_x`; m.elements.push(t); }
+  const gen2 = generateJsx(m);
+  assert.deepEqual(gen2.errors, []);
+  const r = parseJsxBlock(gen2.code.replace(/\/\* stack-editor:jsx [^*]+\*\//, ""));
+  assert.ok(r.ok, !r.ok ? r.error.key : "");
+  if (!r.ok) return;
+  assert.equal(r.custom, 0);
+  const back = r.model.elements.find((e) => e.kind === "glider");
+  assert.equal(back?.kind === "glider" && `${back.name} ${back.on} ${back.input}`, `${g.name} ${f.name} ans1`);
+  assert.equal(generateJsx(r.model).code.replace(/\/\* stack-editor:jsx [^*]+\*\//, ""), gen2.code.replace(/\/\* stack-editor:jsx [^*]+\*\//, ""));
+});
+
+test("glider on a line written by hand is read as a glider", () => {
+  const block = `[[jsxgraph width="400px" height="300px" input-ref-ans2="r2"]]
+var board = JXG.JSXGraph.initBoard(divid, {boundingbox: [-5, 5, 5, -5], axis: true});
+var A = board.create('point', [-2, 0], {name: 'A'});
+var B = board.create('point', [3, 1], {name: 'B'});
+var s = board.create('line', [A, B], {strokeColor: 'blue'});
+var C = board.create('glider', [0, 0, s], {name: 'C', withLabel: false});
+stack_jxg.bind_point(r2, C);
+[[/jsxgraph]]`;
+  const r = parseJsxBlock(block);
+  assert.ok(r.ok, !r.ok ? r.error.key : "");
+  if (!r.ok) return;
+  assert.equal(r.custom, 0);
+  const c = r.model.elements.find((e) => e.name === "C");
+  assert.equal(c?.kind === "glider" && `${c.on} ${c.showLabel} ${c.input}`, "s false ans2");
+});

@@ -1,5 +1,5 @@
 // Liest einen [[jsxgraph]]-Block (auch von Hand geschrieben) in das Modell des Grafik-Editors ein.
-// Erkannt werden initBoard, Punkte, Schieberegler, Funktionsgraphen, Strecken/Geraden/Pfeile, Texte und
+// Erkannt werden initBoard, Punkte, Gleiter, Schieberegler, Funktionsgraphen, Strecken/Geraden/Pfeile, Texte und
 // stack_jxg.bind_*. Alles andere bleibt als „eigener Code“ unverändert erhalten.
 
 import { parse } from "acorn";
@@ -184,6 +184,18 @@ function element(name: string, type: string, args: ESTree.Node[], rawAttrs: ESTr
       return {
         kind: "point", id, name, x: coordinate(args[0], ctx), y: coordinate(args[1], ctx), color: colorOf(a, defaultColor),
         fixed: bool(a.get("fixed")) ?? false, snap, showLabel: bool(a.get("withLabel")) ?? true, input: "",
+      };
+    }
+    case "glider": {
+      // [x, y, Kurve]; ob die Kurve ein Funktionsgraph oder eine Linie ist, prüft am Ende generateJsx
+      onlyAttrs(a, ["name", "color", "strokeColor", "fillColor", "size", "withLabel"]);
+      const [gx, gy, on] = args;
+      if (args.length !== 3 || !gx || !gy || on?.type !== "Identifier") throw new Unsupported("Gleiter");
+      const label = str(a.get("name"));
+      if (label !== undefined && label !== name) throw new Unsupported("Beschriftung weicht vom Namen ab");
+      return {
+        kind: "glider", id, name, x: plainNum(gx as ESTree.Expression, ctx)!, y: plainNum(gy as ESTree.Expression, ctx)!, on: on.name,
+        color: colorOf(a, defaultColor), showLabel: bool(a.get("withLabel")) ?? true, input: "",
       };
     }
     case "slider": {
@@ -397,7 +409,7 @@ export function parseJsxBlock(block: string): ParseResult {
           model.elements.push(el);
           elements.set(el.name, el);
           if (el.kind === "slider") ctx.sliders.add(el.name);
-          if (el.kind === "point") ctx.points.add(el.name);
+          if (el.kind === "point" || el.kind === "glider") ctx.points.add(el.name);
           continue;
         } catch (e) {
           if (!(e instanceof Unsupported)) throw e;
@@ -417,11 +429,13 @@ export function parseJsxBlock(block: string): ParseResult {
           ? (c.arguments[1]?.type === "ArrayExpression" ? c.arguments[1].elements : [])
           : [c.arguments[1]];
         const els = targets.map((t) => (t?.type === "Identifier" ? elements.get(t.name) : undefined));
+        // ein Gleiter ist für bind_point ein Punkt
+        const bindKind = (el: JsxElement) => (el.kind === "glider" ? "point" : el.kind);
         const kindOk = els.length > 0 && els.every((el, i) =>
-          el && (el.kind === "point" || el.kind === "slider") && !el.input
-          && (m[1] === "list_of" || el.kind === m[1]) && targets[i]?.type === "Identifier");
+          el && (el.kind === "point" || el.kind === "glider" || el.kind === "slider") && !el.input
+          && (m[1] === "list_of" || bindKind(el) === m[1]) && targets[i]?.type === "Identifier");
         if (kindOk && c.arguments.length === 2) {
-          for (const el of els) if (el && (el.kind === "point" || el.kind === "slider")) el.input = input;
+          for (const el of els) if (el && (el.kind === "point" || el.kind === "glider" || el.kind === "slider")) el.input = input;
           if (refArg.name !== `${input}Ref`) (model.extraRefs ??= []).push({ input, ref: refArg.name });
           if (gap.trim()) pendingCode += gap;
           continue;

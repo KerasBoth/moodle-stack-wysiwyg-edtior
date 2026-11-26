@@ -8,7 +8,7 @@ import { editorContext } from "@/lib/editor/context";
 import { useDialogs } from "../Dialogs";
 import { Modal } from "../Modal";
 import {
-  COLORS, type JsxElement, type JsxModel, generateJsx, newElement, newModel,
+  COLORS, GLIDER_TARGETS, type JsxElement, type JsxModel, generateJsx, isPointLike, newElement, newModel,
 } from "@/lib/stack/jsxbuilder";
 import { IconChart, IconCode, IconDown, IconPlus, IconTrash, IconUp } from "../icons";
 import { useT } from "../I18nProvider";
@@ -25,7 +25,7 @@ export interface JsxApplyResult {
 }
 
 const KIND_LABEL: Record<JsxElement["kind"], MessageKey> = {
-  point: "jsx.kinds.point", slider: "jsx.kinds.slider", function: "jsx.kinds.function", line: "jsx.kinds.line",
+  point: "jsx.kinds.point", glider: "jsx.kinds.glider", slider: "jsx.kinds.slider", function: "jsx.kinds.function", line: "jsx.kinds.line",
   text: "jsx.kinds.text", code: "jsx.kinds.code",
 };
 
@@ -94,6 +94,10 @@ function attachDragging(board: any, objects: Record<string, any>, model: JsxMode
     if (el.kind === "point" && !el.fixed && isNum(el.x) && isNum(el.y)) {
       const snap = Number(el.snap) > 0 ? Number(el.snap) : res;
       markOnDrag(o, el.id, () => ({ x: round(o.X(), snap), y: round(o.Y(), snap) }));
+    }
+    // Gleiter: neue Lage auf der Kurve als Startlage übernehmen
+    if (el.kind === "glider" && isNum(el.x) && isNum(el.y)) {
+      markOnDrag(o, el.id, () => ({ x: round(o.X()), y: round(o.Y()) }));
     }
     if (el.kind === "slider") {
       const step = Number(el.step) > 0 ? Number(el.step) : res;
@@ -337,7 +341,8 @@ export default function JsxBuilder({ initial, inputs, notice, onApply, onClose }
     </F>
   );
 
-  const points = model.elements.filter((e) => e.kind === "point").map((e) => e.name);
+  const points = model.elements.filter(isPointLike).map((e) => e.name);
+  const curves = model.elements.filter((e) => GLIDER_TARGETS.includes(e.kind)).map((e) => e.name);
   const apply = () => {
     if (gen.errors.length) return;
     const bound = [...new Set(gen.bindings.map((b) => b.input))];
@@ -386,11 +391,13 @@ export default function JsxBuilder({ initial, inputs, notice, onApply, onClose }
             <section className="jsxb-sec">
               <h4>{t("jsx.elements.heading")}</h4>
               <div className="jsxb-add">
-                {(["point", "slider", "function", "line", "text", "code"] as const).map((k) => (
+                {(["point", "glider", "slider", "function", "line", "text", "code"] as const).map((k) => (
                   <button key={k} type="button" className="btn small" onClick={() => add(k)}
-                    disabled={(k === "line" && points.length < 2) || (k !== "code" && model.boardVar === "")}
+                    disabled={(k === "line" && points.length < 2) || (k === "glider" && curves.length === 0) || (k !== "code" && model.boardVar === "")}
                     title={k !== "code" && model.boardVar === "" ? t("jsx.elements.onlyCode")
-                      : k === "line" && points.length < 2 ? t("jsx.elements.needTwoPoints") : undefined}>
+                      : k === "line" && points.length < 2 ? t("jsx.elements.needTwoPoints")
+                      : k === "glider" && curves.length === 0 ? t("jsx.elements.needCurve")
+                      : k === "glider" ? t("jsx.elements.gliderInfo") : undefined}>
                     <IconPlus /> {t(KIND_LABEL[k])}
                   </button>
                 ))}
@@ -399,7 +406,7 @@ export default function JsxBuilder({ initial, inputs, notice, onApply, onClose }
               {model.elements.map((el, i) => {
                 const open = openId === el.id;
                 const hasErr = gen.errors.some((e) => e.id === el.id);
-                const summary = el.kind === "point" ? `(${el.x} | ${el.y})` : el.kind === "slider" ? `${el.min} … ${el.max}` : el.kind === "function" ? `f(x) = ${el.term}${Number(el.dx || 0) || Number(el.dy || 0) ? ` ${t("jsx.elements.shifted", { dx: el.dx || 0, dy: el.dy || 0 })}` : ""}` : el.kind === "line" ? `${el.p1} – ${el.p2}` : el.kind === "text" ? el.text : el.code.split("\n").find((l) => l.trim())?.trim() ?? "";
+                const summary = el.kind === "point" ? `(${el.x} | ${el.y})` : el.kind === "glider" ? t("jsx.elements.gliderOn", { name: el.on || "–" }) : el.kind === "slider" ? `${el.min} … ${el.max}` : el.kind === "function" ? `f(x) = ${el.term}${Number(el.dx || 0) || Number(el.dy || 0) ? ` ${t("jsx.elements.shifted", { dx: el.dx || 0, dy: el.dy || 0 })}` : ""}` : el.kind === "line" ? `${el.p1} – ${el.p2}` : el.kind === "text" ? el.text : el.code.split("\n").find((l) => l.trim())?.trim() ?? "";
                 return (
                   <div key={el.id} className={`jsxb-el${open ? " open" : ""}${hasErr ? " err" : ""}`}>
                     <div className="jsxb-el-head">
@@ -430,6 +437,19 @@ export default function JsxBuilder({ initial, inputs, notice, onApply, onClose }
                           <F label={t("jsx.fields.snap")} err={err(el.id, "snap")}><input className="inp mono" placeholder={t("jsx.fields.snapFree")} value={el.snap} onChange={(e) => setEl(el.id, { snap: e.target.value })} /></F>
                           <div className="jsxb-checks wide">
                             <label className="check"><input type="checkbox" checked={el.fixed} onChange={(e) => setEl(el.id, { fixed: e.target.checked })} /> {t("jsx.fields.fixed")}</label>
+                            <label className="check"><input type="checkbox" checked={el.showLabel} onChange={(e) => setEl(el.id, { showLabel: e.target.checked })} /> {t("jsx.fields.showName")}</label>
+                          </div>
+                          {inputPick(el)}
+                        </>}
+                        {el.kind === "glider" && <>
+                          <F label={t("jsx.fields.gliderOn")} err={err(el.id, "on")}>
+                            <select className="sel" value={el.on} onChange={(e) => setEl(el.id, { on: e.target.value })}>
+                              <option value="">–</option>{curves.map((c) => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          </F>
+                          <F label={t("jsx.fields.gliderStartX")} err={err(el.id, "x")}><input className="inp mono" value={el.x} onChange={(e) => setEl(el.id, { x: e.target.value })} /></F>
+                          <F label={t("jsx.fields.gliderStartY")} err={err(el.id, "y")}><input className="inp mono" value={el.y} onChange={(e) => setEl(el.id, { y: e.target.value })} /></F>
+                          <div className="jsxb-checks wide">
                             <label className="check"><input type="checkbox" checked={el.showLabel} onChange={(e) => setEl(el.id, { showLabel: e.target.checked })} /> {t("jsx.fields.showName")}</label>
                           </div>
                           {inputPick(el)}

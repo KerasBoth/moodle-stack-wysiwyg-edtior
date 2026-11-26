@@ -43,6 +43,7 @@ Deutsch ist die Quelle. Neue Fachbegriffe zuerst hier eintragen, dann übersetze
 | Abmelden | Log out | Se déconnecter | Cerrar sesión | Esci | Odhlásiť sa |
 | Bibliothek (Maxima, stack/maxima/contrib) | Library | Bibliothèque | Biblioteca | Libreria | Knižnica |
 | Einbinden / Einbindung (stack_include) | Include / include | Inclure / inclusion | Incluir / inclusión | Includere / inclusione | Načítať / načítanie |
+| Gleiter (JSXGraph-Punkt auf einer Kurve) | Glider | Glisseur | Punto deslizante | Punto vincolato | Posuvný bod |
 
 ## Nicht übersetzen
 

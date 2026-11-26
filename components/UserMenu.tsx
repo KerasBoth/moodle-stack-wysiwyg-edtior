@@ -14,10 +14,25 @@ import { Modal } from "./Modal";
 
 type Notify = (msg: string, err?: boolean) => void;
 
-export default function UserMenu({ user, notify }: { user: User; notify: Notify }) {
+export default function UserMenu({ user, notify, onUserChange }: { user: User; notify: Notify; onUserChange?: (user: User) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<"password" | "users" | null>(null);
+  const [autoSave, setAutoSave] = useState(user.autoSave);
+
+  const toggleAutoSave = async () => {
+    const next = !autoSave;
+    setAutoSave(next);
+    try {
+      const { user: u } = await api<{ user: User }>("/api/auth/settings", { method: "PATCH", body: { autoSave: next } });
+      setAutoSave(u.autoSave);
+      onUserChange?.(u);
+      notify(t(u.autoSave ? "users.autoSaveOn" : "users.autoSaveOff"));
+    } catch (err) {
+      setAutoSave(!next);
+      notify(err instanceof Error ? err.message : String(err), true);
+    }
+  };
 
   return (
     <div className="menu">
@@ -31,6 +46,11 @@ export default function UserMenu({ user, notify }: { user: User; notify: Notify 
             <div className="label">{t(user.isAdmin ? "users.signedInAsAdmin" : "users.signedInAs", { name: user.username })}</div>
             <button className="mi" onClick={() => { setOpen(false); setDialog("password"); }}><span>{t("users.changePasswordMenu")}</span></button>
             {user.isAdmin && <button className="mi" onClick={() => { setOpen(false); setDialog("users"); }}><span>{t("users.userAdminMenu")}</span></button>}
+            <hr />
+            <button className="mi" role="menuitemcheckbox" aria-checked={autoSave} onClick={toggleAutoSave} title={t("users.autoSaveHint")}>
+              <span>{t("users.autoSave")}</span>
+              {autoSave ? <span className="mi-state on">{t("editor.menu.on")}</span> : <span className="mi-state">{t("editor.menu.off")}</span>}
+            </button>
             <hr />
             <button className="mi" onClick={logoutAndLeave}><span><IconLogout style={{ width: 14, verticalAlign: -2 }} /> {t("users.logout")}</span></button>
           </div>

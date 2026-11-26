@@ -26,16 +26,23 @@ const now = () => new Date().toISOString();
 const after = (prev: string) => new Date(Math.max(Date.now(), new Date(prev).getTime() + 1)).toISOString();
 const SESSION_DAYS = 30;
 const MAX_VERSIONS = 20;
+/** Automatisches Speichern legt höchstens in diesem Abstand eine neue Version an (ms). */
+const AUTO_VERSION_INTERVAL = 10 * 60 * 1000;
 const count = async (db: Db, sql: string, params: unknown[] = []) =>
   (await db.get<{ n: number }>(`SELECT CAST(COUNT(*) AS INTEGER) AS n ${sql}`, params))?.n ?? 0;
 
 // ---- Benutzer ---------------------------------------------------------------------------
 
-export interface User { id: number; username: string; firstName: string; lastName: string; isAdmin: boolean; createdAt: string }
+export interface User {
+  id: number; username: string; firstName: string; lastName: string; isAdmin: boolean; createdAt: string;
+  /** Einstellung im Benutzerprofil: geänderte Aufgaben automatisch speichern. */
+  autoSave: boolean;
+}
 
-interface UserRow { id: number; username: string; first_name: string; last_name: string; is_admin: number; created_at: string; password_hash: string }
+interface UserRow { id: number; username: string; first_name: string; last_name: string; is_admin: number; created_at: string; password_hash: string; auto_save: number }
 const toUser = (r: UserRow): User => ({
   id: r.id, username: r.username, firstName: r.first_name, lastName: r.last_name, isAdmin: !!r.is_admin, createdAt: r.created_at,
+  autoSave: !!r.auto_save,
 });
 
 const MAX_NAME = 80;
@@ -80,6 +87,17 @@ export async function setUserNames(db: Db, userId: number, firstName: string | u
   if (!sets.length) return;
   const row = await db.get<{ id: number }>(`UPDATE users SET ${sets.join(", ")} WHERE id = $1 RETURNING id`, params);
   if (!row) throw new StoreError("server.userNotFound", undefined, 404);
+}
+
+export interface UserSettings { autoSave?: boolean }
+
+/** Eigene Einstellungen im Benutzerprofil; weggelassene Werte bleiben unverändert. */
+export async function setUserSettings(db: Db, userId: number, settings: UserSettings): Promise<User> {
+  const row = settings.autoSave === undefined
+    ? await db.get<UserRow>("SELECT * FROM users WHERE id = $1", [userId])
+    : await db.get<UserRow>("UPDATE users SET auto_save = $1 WHERE id = $2 RETURNING *", [settings.autoSave ? 1 : 0, userId]);
+  if (!row) throw new StoreError("server.userNotFound", undefined, 404);
+  return toUser(row);
 }
 
 function checkCredentials(username: string, password: string) {
@@ -377,11 +395,15 @@ export async function updateFile(
   db: Db,
   userId: number,
   id: number,
-  input: { content?: string; name?: string; categoryId?: number | null; baseUpdatedAt?: string; force?: boolean },
+  /** auto: automatisches Speichern (siehe AUTO_VERSION_INTERVAL) */
+  input: { content?: string; name?: string; categoryId?: number | null; baseUpdatedAt?: string; force?: boolean; auto?: boolean },
 ): Promise<FileInfo> {
   return db.tx(async (t) => {
     // FOR UPDATE sperrt die Zeile in PostgreSQL gegen gleichzeitiges Speichern (SQLite arbeitet ohnehin seriell)
-    const cur = await t.get<{ id: number; name: string; content: string; updated_at: string; updated_by: number | null; owner_id: number }>(
+    const cur = await t.get<{
+      id: number; name: string; content: string; updated_at: string; updated_by: number | null; owner_id: number;
+      auto_saved: number; version_at: string | null;
+    }>(
       `SELECT * FROM files WHERE id = $1${t.dialect === "postgres" ? " FOR UPDATE" : ""}`, [id],
     );
     const role = cur ? await fileRole(t, userId, id) : null;
@@ -415,13 +437,22 @@ export async function updateFile(
     }
     if (input.content !== undefined && input.content !== cur.content) {
       const questions = questionsOf(input.content);
-      await t.run("INSERT INTO file_versions (file_id, content, saved_by, saved_at) VALUES ($1, $2, $3, $4)",
-        [id, cur.content, cur.updated_by, cur.updated_at]);
-      await t.run(
-        `DELETE FROM file_versions WHERE file_id = $1 AND id NOT IN
-         (SELECT id FROM file_versions WHERE file_id = $2 ORDER BY id DESC LIMIT ${MAX_VERSIONS})`,
-        [id, id],
-      );
+      // Automatisches Speichern würde sonst die letzten Versionen in kurzer Zeit verdrängen: Folgt es auf ein
+      // eigenes automatisches Speichern und ist die letzte Version jünger als AUTO_VERSION_INTERVAL, wird der
+      // Zwischenstand ohne neue Version überschrieben. Von Hand gespeicherte Stände bleiben immer als Version erhalten.
+      const coalesce = !!input.auto && !!cur.auto_saved && cur.updated_by === userId && !!cur.version_at
+        && Date.now() - new Date(cur.version_at).getTime() < AUTO_VERSION_INTERVAL;
+      if (!coalesce) {
+        await t.run("INSERT INTO file_versions (file_id, content, saved_by, saved_at) VALUES ($1, $2, $3, $4)",
+          [id, cur.content, cur.updated_by, cur.updated_at]);
+        await t.run(
+          `DELETE FROM file_versions WHERE file_id = $1 AND id NOT IN
+           (SELECT id FROM file_versions WHERE file_id = $2 ORDER BY id DESC LIMIT ${MAX_VERSIONS})`,
+          [id, id],
+        );
+        set("version_at", now());
+      }
+      set("auto_saved", input.auto ? 1 : 0);
       set("content", input.content);
       set("question_names", JSON.stringify(questions));
     }

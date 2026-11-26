@@ -71,6 +71,8 @@ export default {
     readOnlyNoSave: "Accesso in sola lettura – impossibile salvare",
     saved: "Salvato: {name}",
     saveFailed: "Salvataggio non riuscito",
+    autoSaveFailed: "Salvataggio automatico non riuscito: {error}. È in pausa fino al prossimo salvataggio manuale.",
+    autoSaveConflict: "Qualcun altro ha salvato questo file nel frattempo. Il salvataggio automatico è in pausa: salva a mano per decidere.",
     notSavedYet: "Il file non è ancora stato salvato",
     renamed: "Rinominato: {name}",
     renameFailed: "Rinomina non riuscita",

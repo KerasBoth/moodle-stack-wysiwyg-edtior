@@ -71,6 +71,8 @@ export default {
     readOnlyNoSave: "Read-only access – cannot save",
     saved: "Saved: {name}",
     saveFailed: "Saving failed",
+    autoSaveFailed: "Auto-save failed: {error}. It is paused until you save by hand.",
+    autoSaveConflict: "Someone else saved this file in the meantime. Auto-save is paused – save by hand to decide.",
     notSavedYet: "The file has not been saved yet",
     renamed: "Renamed: {name}",
     renameFailed: "Renaming failed",

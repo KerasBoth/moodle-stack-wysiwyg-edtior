@@ -71,6 +71,8 @@ export default {
     readOnlyNoSave: "Acceso de solo lectura – no se puede guardar",
     saved: "Guardado: {name}",
     saveFailed: "Error al guardar",
+    autoSaveFailed: "Error en el guardado automático: {error}. Queda en pausa hasta que guarde a mano.",
+    autoSaveConflict: "Otra persona ha guardado este archivo entretanto. El guardado automático está en pausa: guarde a mano para decidir.",
     notSavedYet: "El archivo aún no se ha guardado",
     renamed: "Renombrado: {name}",
     renameFailed: "Error al renombrar",

@@ -11,7 +11,7 @@ import Database from "better-sqlite3";
 import { type Db, POSTGRES_MIGRATIONS, SQLITE_MIGRATIONS, openPostgresDb, openSqliteDb } from "../lib/server/db.ts";
 import {
   StoreError, type ShareRole, countUsers, createCategory, createFile, createUser, dashboard, deleteCategory, deleteFile, deleteUser,
-  getFile, listCategories, listFiles, listPeople, listShares, listUsers, login, logout, removeShare, renameCategory, setShare, setUserNames,
+  getFile, listCategories, listFiles, listPeople, listShares, listUsers, login, logout, removeShare, renameCategory, setShare, setUserNames, setUserSettings,
   updateFile, userForToken,
 } from "../lib/server/store.ts";
 import { personLabel, personName } from "../lib/people.ts";
@@ -120,6 +120,48 @@ for (const driver of DRIVERS) {
       await assert.rejects(setUserNames(db, 9999, "X", "Y"), status(404));
       await assert.rejects(setUserNames(db, b.id, "x".repeat(81), ""), status(400));
       await assert.rejects(createUser(db, "carl", "geheim123", false, { lastName: "y".repeat(81) }), status(400));
+    });
+
+    test("profile settings: auto-save", async () => {
+      const db = await open();
+      const u = await createUser(db, "anna", "geheim123", false);
+      assert.equal(u.autoSave, false);
+      assert.equal((await setUserSettings(db, u.id, { autoSave: true })).autoSave, true);
+      const s = (await login(db, "anna", "geheim123"))!;
+      assert.equal(s.user.autoSave, true);
+      assert.equal((await userForToken(db, s.token))?.autoSave, true);
+      // ohne Angabe bleibt die Einstellung
+      assert.equal((await setUserSettings(db, u.id, {})).autoSave, true);
+      assert.equal((await setUserSettings(db, u.id, { autoSave: false })).autoSave, false);
+      await assert.rejects(setUserSettings(db, 9999, { autoSave: true }), status(404));
+    });
+
+    test("auto-save does not flood the version history", async () => {
+      const db = await open();
+      const u = await createUser(db, "anna", "geheim123", false);
+      const versions = async () => (await db.get<{ n: number }>("SELECT CAST(COUNT(*) AS INTEGER) AS n FROM file_versions"))!.n;
+      const v = (i: number) => sample.replace("</quiz>", `<!-- ${i} --></quiz>`);
+      let f = await createFile(db, { name: "kurve", content: sample }, u.id);
+      // erstes automatisches Speichern sichert den Stand davor
+      f = await updateFile(db, u.id, f.id, { content: v(1), baseUpdatedAt: f.updatedAt, auto: true });
+      assert.equal(await versions(), 1);
+      // weitere automatische Zwischenstände innerhalb des Intervalls: keine neue Version
+      for (let i = 2; i <= 30; i++) f = await updateFile(db, u.id, f.id, { content: v(i), baseUpdatedAt: f.updatedAt, auto: true });
+      assert.equal(await versions(), 1);
+      // Speichern von Hand legt eine Version an, und der von Hand gespeicherte Stand bleibt beim nächsten automatischen erhalten
+      f = await updateFile(db, u.id, f.id, { content: v(31), baseUpdatedAt: f.updatedAt });
+      assert.equal(await versions(), 2);
+      f = await updateFile(db, u.id, f.id, { content: v(32), baseUpdatedAt: f.updatedAt, auto: true });
+      assert.equal(await versions(), 3);
+      // nach Ablauf des Intervalls wieder eine Version
+      await db.run("UPDATE files SET version_at = $1 WHERE id = $2", [new Date(Date.now() - 11 * 60 * 1000).toISOString(), f.id]);
+      f = await updateFile(db, u.id, f.id, { content: v(33), baseUpdatedAt: f.updatedAt, auto: true });
+      assert.equal(await versions(), 4);
+      // automatisches Speichern eines anderen Benutzers sichert den fremden Stand
+      const bob = await createUser(db, "bob", "geheim123", false);
+      await setShare(db, u.id, f.id, bob.id, "edit");
+      f = await updateFile(db, bob.id, f.id, { content: v(34), baseUpdatedAt: f.updatedAt, auto: true });
+      assert.equal(await versions(), 5);
     });
 
     test("files, categories, conflicts and dashboard", async () => {

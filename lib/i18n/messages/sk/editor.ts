@@ -71,6 +71,8 @@ export default {
     readOnlyNoSave: "Prístup len na čítanie – uloženie nie je možné",
     saved: "Uložené: {name}",
     saveFailed: "Uloženie zlyhalo",
+    autoSaveFailed: "Automatické ukladanie zlyhalo: {error}. Je pozastavené do ďalšieho ručného uloženia.",
+    autoSaveConflict: "Súbor medzitým uložil niekto iný. Automatické ukladanie je pozastavené – uložte ručne a rozhodnite.",
     notSavedYet: "Súbor ešte nie je uložený",
     renamed: "Premenované: {name}",
     renameFailed: "Premenovanie zlyhalo",

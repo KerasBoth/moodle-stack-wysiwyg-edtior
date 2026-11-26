@@ -72,6 +72,8 @@ export default {
     readOnlyNoSave: "Accès en lecture seule – enregistrement impossible",
     saved: "Enregistré : {name}",
     saveFailed: "Échec de l’enregistrement",
+    autoSaveFailed: "Échec de l’enregistrement automatique : {error}. Il est suspendu jusqu’au prochain enregistrement manuel.",
+    autoSaveConflict: "Quelqu’un d’autre a enregistré ce fichier entre-temps. L’enregistrement automatique est suspendu – enregistrez à la main pour décider.",
     notSavedYet: "Le fichier n’est pas encore enregistré",
     renamed: "Renommé : {name}",
     renameFailed: "Échec du renommage",

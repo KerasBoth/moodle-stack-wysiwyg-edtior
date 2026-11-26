@@ -48,6 +48,8 @@ const CAS_MODE_KEY = "stack-editor-cas-mode";
 /** Die im Editor geöffnete Datei aus der Datenbank. */
 interface OpenFile { id: number; name: string; updatedAt: string; role: FileRole; ownerName: string }
 
+/** Wartezeit nach der letzten Änderung, bis automatisch gespeichert wird (ms). */
+const AUTO_SAVE_DELAY = 3000;
 const draftKey = (userId: number) => `stack-editor-draft-v2-${userId}`;
 
 function randomSeed() {
@@ -340,23 +342,35 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
   // ---- Speichern ------------------------------------------------------------------------
 
   const xmlText = useCallback(() => writeQuiz(quiz), [quiz]);
+  // Aktueller Stand für das Speichern: wurde währenddessen weiter bearbeitet, bleibt die Datei „ungespeichert“
+  const quizRef = useRef(quiz);
+  quizRef.current = quiz;
+  // Automatisches Speichern pausiert nach einem Fehler oder Konflikt bis zum nächsten erfolgreichen Speichern von Hand
+  const autoSavePaused = useRef(false);
 
-  /** Speichert in der Datenbank; neue Aufgaben bekommen ohne Rückfrage einen Namen aus dem Aufgabentitel. Liefert die gespeicherte Datei. */
-  const doSave = useCallback(async (): Promise<FileInfo | null> => {
+  /** Speichert in der Datenbank; neue Aufgaben bekommen ohne Rückfrage einen Namen aus dem Aufgabentitel. Liefert die gespeicherte Datei.
+   *  Mit auto (automatisches Speichern): keine Rückfragen und keine Erfolgsmeldung; bei einem Konflikt wird nicht überschrieben. */
+  const doSave = useCallback(async (auto = false): Promise<FileInfo | null> => {
     if (file?.role === "read") {
-      notify(t("editor.msg.readOnlyNoSave"), true);
+      if (!auto) notify(t("editor.msg.readOnlyNoSave"), true);
       return null;
     }
+    const snapshot = quiz;
     try {
       let saved: FileInfo;
       if (file) {
         const put = (force: boolean) => api<{ file: FileInfo }>(`/api/files/${file.id}`, {
-          method: "PUT", body: { content: xmlText(), baseUpdatedAt: file.updatedAt, force },
+          method: "PUT", body: { content: xmlText(), baseUpdatedAt: file.updatedAt, force, auto },
         });
         try {
           saved = (await put(false)).file;
         } catch (e) {
           if (!(e instanceof ApiError && e.data.conflict)) throw e;
+          if (auto) {
+            autoSavePaused.current = true;
+            notify(t("editor.msg.autoSaveConflict"), true);
+            return null;
+          }
           const ok = await dialogs.confirm({
             title: t("editor.confirm.conflictTitle"),
             message: <div style={{ whiteSpace: "pre-line" }}>{`${e.message}.\n\n${t("editor.confirm.conflictQuestion")}`}</div>,
@@ -372,24 +386,45 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
       }
       setFile({ id: saved.id, name: saved.name, updatedAt: saved.updatedAt, role: saved.role, ownerName: saved.ownerName });
       setCategoryId(saved.categoryId);
-      setDirty(false);
+      if (quizRef.current === snapshot) setDirty(false);
       refreshFiles();
-      notify(t("editor.msg.saved", { name: saved.name }));
+      if (!auto) {
+        autoSavePaused.current = false;
+        notify(t("editor.msg.saved", { name: saved.name }));
+      }
       return saved;
     } catch (e) {
-      notify(e instanceof Error ? e.message : t("editor.msg.saveFailed"), true);
+      const msg = e instanceof Error ? e.message : t("editor.msg.saveFailed");
+      if (auto) {
+        autoSavePaused.current = true;
+        notify(t("editor.msg.autoSaveFailed", { error: msg }), true);
+      } else {
+        notify(msg, true);
+      }
       return null;
     }
-  }, [file, categoryId, q, xmlText, notify, refreshFiles, dialogs, t]);
+  }, [file, categoryId, q, quiz, xmlText, notify, refreshFiles, dialogs, t]);
 
   /** Läuft bereits ein Speichern, wird dessen Ergebnis geliefert – kein zweiter Request (sonst entstünde eine zweite Datei bzw. ein veralteter Stand). */
-  const saveToServer = useCallback((): Promise<FileInfo | null> => {
+  const saveToServer = useCallback((auto = false): Promise<FileInfo | null> => {
     if (savingRef.current) return savingRef.current;
     setSaving(true);
-    const p = doSave().finally(() => { savingRef.current = null; setSaving(false); });
+    const p = doSave(auto).finally(() => { savingRef.current = null; setSaving(false); });
     savingRef.current = p;
     return p;
   }, [doSave]);
+
+  // Automatisches Speichern (Einstellung im Benutzermenü): kurz nach der letzten Änderung, nur für bereits
+  // gespeicherte Dateien mit Schreibrecht – neue Aufgaben legt erst das Speichern von Hand an.
+  const [autoSave, setAutoSave] = useState(user.autoSave);
+  useEffect(() => {
+    if (!autoSave || !dirty || !ready || !file || file.role === "read" || saving) return;
+    const timer = window.setTimeout(() => {
+      if (autoSavePaused.current || isModalOpen()) return;
+      void saveToServer(true);
+    }, AUTO_SAVE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [autoSave, dirty, ready, file, saving, quiz, saveToServer]);
 
   /** „Speichern unter“: legt eine eigene Datei an (für den Besitzer der neuen Datei), ohne die geöffnete zu ändern. */
   const saveAsNew = useCallback(async (name: string, overwrite: boolean): Promise<{ error?: string; exists?: boolean }> => {
@@ -649,7 +684,7 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
         <div className="spacer" />
         <button className="tbtn primary" disabled={readOnly || saving}onClick={() => saveToServer()} title={readOnly ? t("editor.readOnly") : t("editor.saveTitle", { shortcut: t("editor.keys.save") })}><IconSave /> {t("common.save")}</button>
         <LanguageSwitcher />
-        <UserMenu user={user} notify={notify} />
+        <UserMenu user={user} notify={notify} onUserChange={(u) => setAutoSave(u.autoSave)} />
       </header>
       {readOnly && <div className="readonly-band" role="status">{t("editor.readOnlyBand", { name: file?.ownerName ?? "" })}</div>}
 

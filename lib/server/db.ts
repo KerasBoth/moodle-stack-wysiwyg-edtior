@@ -104,6 +104,13 @@ export const SQLITE_MIGRATIONS: string[] = [
   );
   CREATE INDEX file_shares_user ON file_shares(user_id);
   `,
+  // 3: Einstellungen im Benutzerprofil; automatisches Speichern (Stand automatisch gespeichert?
+  // Zeitpunkt der letzten Version), damit es die Versionsgeschichte nicht verdrängt
+  `
+  ALTER TABLE users ADD COLUMN auto_save INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE files ADD COLUMN auto_saved INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE files ADD COLUMN version_at TEXT;
+  `,
 ];
 
 export const POSTGRES_MIGRATIONS: string[] = [
@@ -171,6 +178,12 @@ export const POSTGRES_MIGRATIONS: string[] = [
     PRIMARY KEY (file_id, user_id)
   );
   CREATE INDEX file_shares_user ON file_shares (user_id);
+  `,
+  // 3: siehe SQLite-Migration
+  `
+  ALTER TABLE users ADD COLUMN auto_save INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE files ADD COLUMN auto_saved INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE files ADD COLUMN version_at TEXT;
   `,
 ];
 
@@ -246,10 +259,10 @@ async function importLegacyXml(db: Db, dir: string) {
 }
 
 const COPY_TABLES: { table: string; columns: string[] }[] = [
-  { table: "users", columns: ["id", "username", "password_hash", "is_admin", "created_at", "first_name", "last_name"] },
+  { table: "users", columns: ["id", "username", "password_hash", "is_admin", "created_at", "first_name", "last_name", "auto_save"] },
   { table: "sessions", columns: ["token_hash", "user_id", "expires_at"] },
   { table: "categories", columns: ["id", "name", "created_by", "created_at", "owner_id"] },
-  { table: "files", columns: ["id", "name", "content", "category_id", "question_names", "created_by", "updated_by", "created_at", "updated_at", "owner_id"] },
+  { table: "files", columns: ["id", "name", "content", "category_id", "question_names", "created_by", "updated_by", "created_at", "updated_at", "owner_id", "auto_saved", "version_at"] },
   { table: "file_versions", columns: ["id", "file_id", "content", "saved_by", "saved_at"] },
   { table: "file_shares", columns: ["file_id", "user_id", "role", "created_at"] },
 ];

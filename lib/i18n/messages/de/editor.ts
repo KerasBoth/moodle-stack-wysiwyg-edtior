@@ -71,6 +71,8 @@ export default {
     readOnlyNoSave: "Nur Lesezugriff – speichern nicht möglich",
     saved: "Gespeichert: {name}",
     saveFailed: "Speichern fehlgeschlagen",
+    autoSaveFailed: "Automatisches Speichern fehlgeschlagen: {error}. Es pausiert bis zum nächsten Speichern von Hand.",
+    autoSaveConflict: "Die Datei wurde inzwischen von jemand anderem gespeichert. Automatisches Speichern pausiert – speichern Sie von Hand, um zu entscheiden.",
     notSavedYet: "Datei ist noch nicht gespeichert",
     renamed: "Umbenannt: {name}",
     renameFailed: "Umbenennen fehlgeschlagen",

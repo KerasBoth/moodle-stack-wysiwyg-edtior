@@ -10,6 +10,7 @@ import { useDialogs } from "../Dialogs";
 import { IconDice, IconFlask, IconPlus, IconTrash, IconX } from "../icons";
 import { SectionHead, Select } from "./BasicSections";
 import { useT } from "../I18nProvider";
+import TexText from "../TexText";
 
 function defaultTest(q: StackQuestion, n: number): QTest {
   return {
@@ -29,8 +30,10 @@ function defaultTest(q: StackQuestion, n: number): QTest {
   };
 }
 
+/** Fragenotiz als Text: HTML-Tags weg, Entities aufgelöst; \( … \) bleibt für den Formelsatz (TexText) stehen. */
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: "\"", "#39": "'", nbsp: " " };
 function stripTags(html: string) {
-  return html.replace(/<[^>]*>/g, "").replace(/\\\(|\\\)/g, "").trim();
+  return html.replace(/<[^>]*>/g, "").replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e: string) => ENTITIES[e]).trim();
 }
 
 export default function TestsSection({ q, update, seed, setSeed }: SectionProps) {
@@ -113,7 +116,7 @@ export default function TestsSection({ q, update, seed, setSeed }: SectionProps)
                     <tr key={s + i} style={String(seed) === s ? { background: "var(--accent-soft)" } : undefined}>
                       <td>{i + 1}</td>
                       <td className="name"><button className="btn ghost small mono" onClick={() => setSeed(Number(s))} title={t("sections.tests.showInPreview")}>{s}</button></td>
-                      <td className="val">{note} {dup && <span className="chip warn">{t("sections.tests.duplicate")}</span>}</td>
+                      <td className="val note-tex"><TexText text={note} /> {dup && <span className="chip warn">{t("sections.tests.duplicate")}</span>}</td>
                       <td><button className="btn small ghost danger" onClick={() => update((x) => { x.deployedseeds.splice(i, 1); })}><IconX /></button></td>
                     </tr>
                   );

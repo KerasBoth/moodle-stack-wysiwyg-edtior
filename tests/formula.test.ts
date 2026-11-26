@@ -484,3 +484,14 @@ test("restoreProtectedText: Kästchen in kopiertem Text werden zu ihrem Quelltex
   const pasted = restoreProtectedText(piMark(0), store).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   assert.equal(pasted, store[0]);
 });
+
+test("splitTex separates text and formulas", async () => {
+  const { splitTex } = await import("../lib/editor/texparts.ts");
+  assert.deepEqual(splitTex("\\(\\frac{2}{x-1}-2\\)"), [{ tex: true, text: "\\frac{2}{x-1}-2", display: false }]);
+  assert.deepEqual(splitTex("a = \\(3\\), b: \\[x^2\\] und $$y$$."), [
+    { tex: false, text: "a = " }, { tex: true, text: "3", display: false }, { tex: false, text: ", b: " },
+    { tex: true, text: "x^2", display: true }, { tex: false, text: " und " }, { tex: true, text: "y", display: true }, { tex: false, text: "." },
+  ]);
+  assert.deepEqual(splitTex("nur Text"), [{ tex: false, text: "nur Text" }]);
+  assert.deepEqual(splitTex(""), []);
+});

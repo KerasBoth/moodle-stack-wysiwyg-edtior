@@ -29,6 +29,7 @@ Built with Next.js, React, CodeMirror 6, MathJax 3, JSXGraph and MathLive. The u
 - **CASText editor** for question text and feedback, in HTML or plain-text mode. Highlights `{@…@}`, `{#…#}`, `[[input:…]]` and blocks; auto-closes `{@` / `{#`; completes placeholders, blocks (`[[if]]`, `[[jsxgraph]]`, …) and LaTeX. A toolbar inserts placeholders and formulas (with a MathLive formula editor).
 - **Editors for inputs, PRTs, options, question tests and variants.** Renaming an input or PRT updates every reference to it.
 - **Function reference** with search, categories, answer tests and CASText blocks. *Insert* puts the entry into the editor you used last.
+- **Library catalogue** of the STACK contrib libraries (`rand_matrix.mac`, `validators.mac`, `prooflib.mac`, …) with a description, the main functions and an *Insert* button for `stack_include_contrib("….mac");`, plus the include forms and rules. File names are completed and explained on hover inside `stack_include_contrib("…")`; calls to library functions without the matching include are flagged.
 
 ### Potential response trees
 
@@ -109,6 +110,7 @@ MAXIMA_URL=https://your-maxima-host/goemaxima
 - Answer tests and input validation still run locally, but on the values computed by Maxima.
 - If the server is unreachable, the editor falls back to the local preview and tells you why.
 - Requests are proxied through the app (`/api/maxima`, authenticated users only); the Maxima server's address is never exposed to the browser.
+- **Libraries** included with `stack_include_contrib("rand_matrix.mac")` or `stack_include("contrib://…" | "https://…")` in the question variables are fetched by the app — like STACK, from the `master` branch of [`stack/maxima/contrib`](https://github.com/maths/moodle-qtype_stack/tree/master/stack/maxima/contrib) — and inlined in place before the code is sent to Maxima (goemaxima does not know these functions; STACK resolves them in PHP as well). `contribl://` is treated like `contrib://`. Files are cached for an hour, limited to 1 MB and must be loaded within 10 seconds; `https://` addresses must be public (no private or local hosts). The same rules as in STACK apply: a fixed string as the only argument, a top-level statement of its own, no nested includes. Includes make the *Automatic* mode use the Maxima server; the local preview does not evaluate library functions.
 
 ## Users, sharing and storage
 
@@ -165,6 +167,7 @@ Without a Maxima server, the preview uses its own TypeScript re-implementation o
 - It covers the functions commonly used in STACK questions: `rand*`, lists and sets, `if` / `block` / `makelist`, `diff`, `expand`, `subst`, `ev`, simple `integrate`, strings and MCQ helpers. Functions such as `solve`, `factor` and `limit` are not evaluated; a notice is shown instead.
 - Answer tests are approximated — `AlgEquiv`, for instance, compares numerically at sample points.
 - The random number generator differs from Maxima's, so a given seed yields different values than in Moodle.
+- Included libraries (`stack_include_contrib`, `stack_include`) are only loaded by the Maxima server, and only for the question variables; feedback variables and PRTs are evaluated locally without them. The CASText block `[[include src="…"/]]` is not rendered.
 
 Moodle remains the reference; the preview is meant for fast iteration. Connecting a Maxima server removes the first and last limitation for question variables and `{@…@}`.
 
@@ -183,10 +186,10 @@ Tests use the built-in `node:test` runner. Translations live in [`lib/i18n/messa
 ```
 app/            Next.js App Router: / (dashboard), /editor, /login, API routes under /api/*
 components/     UI: dashboard, login, user menu, editor app, preview, reference, sections, CodeMirror wrappers
-lib/server/     database (PostgreSQL/SQLite), data access, password hashing, sessions, Maxima proxy
+lib/server/     database (PostgreSQL/SQLite), data access, password hashing, sessions, Maxima proxy, library includes
 lib/client/     fetch helpers for the API
 lib/maxima/     Maxima parser, simplifier, evaluator, LaTeX/text output
-lib/stack/      XML model, CASText renderer, answer tests, preview, PRT graph, JSXGraph builder, function docs
+lib/stack/      XML model, CASText renderer, answer tests, preview, PRT graph, JSXGraph builder, function docs, contrib libraries
 lib/editor/     CodeMirror extensions (languages, completion, hover, lint, formula editor)
 lib/i18n/       locales, message catalogues, translation helpers
 scripts/        vendor copy (postinstall) and Synology packaging

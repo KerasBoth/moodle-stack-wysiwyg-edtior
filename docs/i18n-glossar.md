@@ -41,6 +41,8 @@ Deutsch ist die Quelle. Neue Fachbegriffe zuerst hier eintragen, dann übersetze
 | Benutzer | User | Utilisateur | Usuario | Utente | Používateľ |
 | Anmelden | Log in | Se connecter | Iniciar sesión | Accedi | Prihlásiť sa |
 | Abmelden | Log out | Se déconnecter | Cerrar sesión | Esci | Odhlásiť sa |
+| Bibliothek (Maxima, stack/maxima/contrib) | Library | Bibliothèque | Biblioteca | Libreria | Knižnica |
+| Einbinden / Einbindung (stack_include) | Include / include | Inclure / inclusion | Incluir / inclusión | Includere / inclusione | Načítať / načítanie |
 
 ## Nicht übersetzen
 

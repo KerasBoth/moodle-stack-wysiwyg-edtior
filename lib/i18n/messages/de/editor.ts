@@ -147,6 +147,11 @@ export default {
   },
   reference: {
     title: "Funktionsreferenz",
+    libraries: "Bibliotheken",
+    library: "Bibliothek",
+    includeForms: "Bibliotheken einbinden",
+    includeRules: "Regeln",
+    mainFunctions: "Wichtige Funktionen:",
     functions: { one: "{count} Funktion", other: "{count} Funktionen" },
     searchPlaceholder: "Suchen: rand, Liste, Ableitung …",
     all: "Alle",

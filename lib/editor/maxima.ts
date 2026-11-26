@@ -9,6 +9,7 @@ import { type EditorState, type Extension, StateField } from "@codemirror/state"
 import { EditorView, type Tooltip, hoverTooltip, showTooltip } from "@codemirror/view";
 import { parseExpression, parseStatements, MaximaSyntaxError } from "../maxima/parser.ts";
 import { DOC_BY_NAME, FUNCTION_DOCS, type FnDoc, MAXIMA_KEYWORDS, categoryLabel, docText } from "../stack/docs.ts";
+import { CONTRIB_LIBRARIES, type ContribLibrary, libraryAt } from "../stack/includes.ts";
 import type { Msg, Translator } from "../i18n/index.ts";
 import { editorContext } from "./context.ts";
 
@@ -164,6 +165,15 @@ export function maximaCompletionSource(ctx: CompletionContext): CompletionResult
   // Nicht in Zeichenketten/Kommentaren vervollständigen
   const line = ctx.state.doc.lineAt(ctx.pos);
   const before = line.text.slice(0, ctx.pos - line.from);
+  // Dateinamen der Bibliotheken im Argument von stack_include_contrib("…") bzw. stack_include("contrib://…")
+  const file = /stack_include(?:_contrib\s*\(\s*"|\s*\(\s*"contribl?:\/\/)([A-Za-z0-9_.\/-]*)$/.exec(before);
+  if (file) {
+    return {
+      from: ctx.pos - file[1].length,
+      options: CONTRIB_LIBRARIES.map((l) => ({ label: l.file, type: "text", info: () => renderLibrary(l) })),
+      validFor: /^[A-Za-z0-9_.\/-]*$/,
+    };
+  }
   if ((before.match(/"/g)?.length ?? 0) % 2 === 1) return null;
   const t = editorContext.t;
   if (cachedDocs?.t !== t) cachedDocs = { t, options: docCompletions(t) };
@@ -201,7 +211,33 @@ export function maximaHoverContent(name: string): HTMLElement | null {
   return null;
 }
 
+/** Beschreibung einer Bibliothek aus stack/maxima/contrib (Hover und Vervollständigung). */
+export function renderLibrary(l: ContribLibrary): HTMLElement {
+  const t = editorContext.t;
+  const el = document.createElement("div");
+  el.className = "cm-stack-doc";
+  const sig = document.createElement("div");
+  sig.className = "cm-stack-doc-sig";
+  sig.textContent = `stack_include_contrib("${l.file}")`;
+  const desc = document.createElement("div");
+  desc.className = "cm-stack-doc-desc";
+  desc.textContent = t(`reference.libraries.${l.id}`);
+  el.append(sig, desc);
+  if (l.functions.length) {
+    const ret = document.createElement("div");
+    ret.className = "cm-stack-doc-ret";
+    const label = document.createElement("b");
+    label.textContent = t("editor.reference.mainFunctions");
+    ret.append(label, " ", l.functions.join(", "));
+    el.appendChild(ret);
+  }
+  return el;
+}
+
 export const maximaHover = hoverTooltip((view, pos) => {
+  const line = view.state.doc.lineAt(pos);
+  const library = libraryAt(line.text, pos - line.from);
+  if (library) return { pos, above: true, create: () => ({ dom: renderLibrary(library) }) };
   const w = wordAt(view.state, pos);
   if (!w) return null;
   const content = maximaHoverContent(w.text);

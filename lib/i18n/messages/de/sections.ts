@@ -31,6 +31,12 @@ export default {
     name: "Name",
     value: "Wert",
     empty: "Noch keine Variablen",
+    libraries: "Bibliotheken",
+    addLibrary: "Bibliothek",
+    addLibraryHead: "Bibliothek einbinden (stack_include_contrib am Anfang der Fragevariablen)",
+    libraryIncluded: "bereits eingebunden",
+    libraryFunctions: "Befehle der eingebundenen Bibliotheken",
+    functionsOf: "Befehl aus {file} einfügen",
   },
   text: {
     desc: "Was Studierende sehen. Eingaben und Feedback fügst du über die Menüs links in der Leiste ein, noch nicht platzierte stehen unter dem Editor.",

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CONTRIB_BASE, CONTRIB_LIBRARIES, libraryAt, mentionsInclude, missingLibraries, parseIncludeStatement, unsafeUrl,
+  CONTRIB_BASE, CONTRIB_LIBRARIES, addContribInclude, includedContribFiles, libraryAt, mentionsInclude, missingLibraries,
+  parseIncludeStatement, unsafeUrl,
 } from "../lib/stack/includes.ts";
 import { buildProgram, parseOutput, splitStatements } from "../lib/stack/maximaprogram.ts";
 import { INCLUDE_MAX_BYTES, clearIncludeCache, resolveIncludes } from "../lib/server/includes.ts";
@@ -217,4 +218,28 @@ test("real rand_matrix.mac splits into its definitions", { skip: !process.env.ST
   assert.ok(st.length >= 15, String(st.length));
   assert.ok(st.every((s) => /^rand_[a-z_]+\(.*\)\s*:=/s.test(s)), st.find((s) => !/^rand_/.test(s)) ?? "");
   assert.ok(st.some((s) => s.startsWith("rand_invertible(n,[k]):=")));
+});
+
+test("library button: adds the include at the start, after existing includes", () => {
+  const add = (code: string) => addContribInclude(code, "rand_matrix.mac");
+  assert.equal(add(""), 'stack_include_contrib("rand_matrix.mac");\n');
+  assert.equal(add("a: rand(5);"), 'stack_include_contrib("rand_matrix.mac");\na: rand(5);');
+  assert.equal(
+    add('stack_include_contrib("validators.mac");\n/* Daten */\na: 1;'),
+    'stack_include_contrib("validators.mac");\nstack_include_contrib("rand_matrix.mac");\n/* Daten */\na: 1;',
+  );
+  assert.equal(
+    add('/* Kopf */\nstack_include("contrib://eigenlib.mac")$\n\nM: 1;'),
+    '/* Kopf */\nstack_include("contrib://eigenlib.mac")$\nstack_include_contrib("rand_matrix.mac");\n\nM: 1;',
+  );
+  // Einbindungen weiter unten zählen nicht zum Anfang
+  assert.equal(add('a: 1;\nstack_include_contrib("x.mac");'), 'stack_include_contrib("rand_matrix.mac");\na: 1;\nstack_include_contrib("x.mac");');
+});
+
+test("library button: recognises included contrib libraries", () => {
+  const code = 'stack_include_contrib("rand_matrix.mac");\nstack_include("contrib://eigenlib.mac");\nstack_include("https://example.org/x.mac");\nM: rand_invertible(3);';
+  assert.deepEqual([...includedContribFiles(splitStatements(code))].sort(), ["eigenlib.mac", "rand_matrix.mac"]);
+  const added = addContribInclude(code, "validators.mac");
+  assert.ok(includedContribFiles(splitStatements(added)).has("validators.mac"));
+  assert.equal(parseIncludeStatement(splitStatements(added)[2])?.ok, true);
 });

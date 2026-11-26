@@ -30,6 +30,12 @@ export default {
     name: "Name",
     value: "Value",
     empty: "No variables yet",
+    libraries: "Libraries",
+    addLibrary: "Library",
+    addLibraryHead: "Include a library (stack_include_contrib at the start of the question variables)",
+    libraryIncluded: "already included",
+    libraryFunctions: "Commands of the included libraries",
+    functionsOf: "Insert a command from {file}",
   },
   text: {
     desc: "What students see. Insert inputs and feedback using the menus on the left of the toolbar; those not yet placed are listed below the editor.",

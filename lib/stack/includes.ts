@@ -207,3 +207,35 @@ function isPublicIpv6(ip: string): boolean {
 export function includeLabel(target: IncludeTarget): string {
   return target.kind === "contrib" ? target.name : target.url;
 }
+
+/** Namen der mit stack_include_contrib bzw. contrib:// eingebundenen Bibliotheken (Anweisungen wie von splitStatements). */
+export function includedContribFiles(statements: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const s of statements) {
+    const inc = parseIncludeStatement(s);
+    if (inc?.ok && inc.target.kind === "contrib") out.add(inc.target.name);
+  }
+  return out;
+}
+
+const LEADING_GAP = /^(?:\s+|\/\*[\s\S]*?\*\/)+/;
+const LEADING_INCLUDE = /^stack_include(?:_contrib)?\s*\(\s*"(?:[^"\\]|\\.)*"\s*\)\s*[;$]/;
+
+/**
+ * Fügt `stack_include_contrib("<file>");` am Anfang der Fragevariablen ein – hinter bereits vorhandene
+ * Einbindungen am Anfang, damit sie zusammenstehen. Der übrige Code bleibt unverändert.
+ */
+export function addContribInclude(code: string, file: string): string {
+  const line = `stack_include_contrib(${JSON.stringify(file)});`;
+  let pos = 0;
+  let insertAt = 0;
+  for (;;) {
+    const gap = LEADING_GAP.exec(code.slice(pos));
+    const start = pos + (gap ? gap[0].length : 0);
+    const inc = LEADING_INCLUDE.exec(code.slice(start));
+    if (!inc) break;
+    pos = insertAt = start + inc[0].length;
+  }
+  if (insertAt > 0) return `${code.slice(0, insertAt)}\n${line}${code.slice(insertAt)}`;
+  return code.trim() ? `${line}\n${code}` : `${line}\n`;
+}

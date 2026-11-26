@@ -30,6 +30,12 @@ export default {
     name: "Názov",
     value: "Hodnota",
     empty: "Zatiaľ žiadne premenné",
+    libraries: "Knižnice",
+    addLibrary: "Knižnica",
+    addLibraryHead: "Načítať knižnicu (stack_include_contrib na začiatku premenných úlohy)",
+    libraryIncluded: "už načítaná",
+    libraryFunctions: "Príkazy načítaných knižníc",
+    functionsOf: "Vložiť príkaz z {file}",
   },
   text: {
     desc: "Čo vidia študenti. Vstupné polia a spätnú väzbu vložíte cez ponuky vľavo v lište, ešte neumiestnené sú uvedené pod editorom.",

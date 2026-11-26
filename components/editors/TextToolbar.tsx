@@ -40,8 +40,9 @@ export function TBtn({ title, onClick, active, children, wide }: {
 }
 
 /** Aufklappmenü in der Werkzeugleiste. */
-export function TMenu({ label, icon, badge, children, align = "left" }: {
+export function TMenu({ label, icon, badge, children, align = "left", wide }: {
   label: string; icon?: React.ReactNode; badge?: React.ReactNode; children: (close: () => void) => React.ReactNode; align?: "left" | "right";
+  wide?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -59,7 +60,7 @@ export function TMenu({ label, icon, badge, children, align = "left" }: {
         onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
         {icon}{label}{badge}<IconDown className="caret" />
       </button>
-      {open && <div className={`tmenu-pop ${align}`} role="menu">{children(() => setOpen(false))}</div>}
+      {open && <div className={`tmenu-pop ${align}${wide ? " wide" : ""}`} role="menu">{children(() => setOpen(false))}</div>}
     </div>
   );
 }

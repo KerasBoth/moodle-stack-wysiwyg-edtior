@@ -8,7 +8,9 @@ import type { TextField } from "@/lib/stack/model";
 import type { SectionProps } from "../App";
 import { CasTextEditor, MaximaEditor, XmlViewer, insertSnippet } from "../editors/CodeEditors";
 import VisualEditor from "../editors/VisualEditor";
-import { IconBraces, IconChart, IconCode, IconCopy, IconDownload, IconList, IconPara, IconText, IconX } from "../icons";
+import { CONTRIB_LIBRARIES, addContribInclude, includedContribFiles } from "@/lib/stack/includes";
+import { splitStatements } from "@/lib/stack/maximaprogram";
+import { IconBook, IconBraces, IconChart, IconCheck, IconCode, IconCopy, IconDownload, IconList, IconPara, IconText, IconX } from "../icons";
 import JsxBuilder, { type JsxApplyResult } from "../editors/JsxBuilder";
 import { type JsxModel, findJsxBlock, generateJsx } from "@/lib/stack/jsxbuilder";
 import { parseJsxBlock } from "@/lib/stack/jsxparse";
@@ -147,15 +149,66 @@ export function VariablesSection({ q, update, build, seed }: SectionProps) {
     () => (build?.vars.errors ?? []).filter((e) => e.severity === "error").map((e) => ({ ...e })),
     [build],
   );
+  const viewRef = useRef<EditorView | null>(null);
+  const included = useMemo(() => includedContribFiles(splitStatements(q.questionvariables)), [q.questionvariables]);
+  const libs = useMemo(() => CONTRIB_LIBRARIES.map((l) => {
+    const desc = t(`reference.libraries.${l.id}`);
+    // Kurzform: Text bis zum ersten Doppelpunkt bzw. Satzende
+    return { l, desc, short: desc.split(/\s*[:.](?:\s|$)/)[0] };
+  }), [t]);
+  const active = libs.filter((x) => included.has(x.l.file) && x.l.functions.length > 0);
   return (
     <div className="section">
       <SectionHead title={t("editor.nav.variables")} desc={t("sections.variables.desc")} />
+      <Toolbar>
+        <TGroup label={t("sections.variables.libraries")}>
+          <TMenu label={t("sections.variables.addLibrary")} icon={<IconBook />} wide>
+            {(close) => (
+              <>
+                <div className="tmenu-head">{t("sections.variables.addLibraryHead")}</div>
+                {libs.map(({ l, desc, short }) => {
+                  const has = included.has(l.file);
+                  return (
+                    <button key={l.id} type="button" role="menuitem" className="tmenu-item" disabled={has}
+                      title={has ? `${t("sections.variables.libraryIncluded")} – ${desc}` : desc} onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => { update((x) => { x.questionvariables = addContribInclude(x.questionvariables, l.file); }); close(); }}>
+                      <span className="tok tok-fn">{l.file}</span>
+                      <span className="tmenu-sub">{short}</span>
+                      {has ? <IconCheck aria-label={t("sections.variables.libraryIncluded")} /> : <span />}
+                    </button>
+                  );
+                })}
+              </>
+            )}
+          </TMenu>
+        </TGroup>
+        {active.length > 0 && (
+          <TGroup label={t("sections.variables.libraryFunctions")}>
+            {active.map(({ l }) => (
+              <TMenu key={l.id} label={l.id} icon={<IconBraces />}>
+                {(close) => (
+                  <>
+                    <div className="tmenu-head">{t("sections.variables.functionsOf", { file: l.file })}</div>
+                    {l.functions.map((fn) => (
+                      <button key={fn} type="button" role="menuitem" className="tmenu-item" onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => { insertSnippet(viewRef.current, `${fn}(|)`); close(); }}>
+                        <span className="tok tok-fn">{fn}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+              </TMenu>
+            ))}
+          </TGroup>
+        )}
+      </Toolbar>
       <MaximaEditor
         value={q.questionvariables}
         onChange={(v) => update((x) => { x.questionvariables = v; })}
         minHeight="340px"
         diagnostics={diagnostics}
         placeholder="a: rand(10)+1;"
+        onView={(v) => { viewRef.current = v; }}
       />
       <div className="card" style={{ marginTop: 14 }}>
         <div className="card-head">

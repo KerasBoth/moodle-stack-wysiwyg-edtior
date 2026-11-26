@@ -30,6 +30,12 @@ export default {
     name: "Nombre",
     value: "Valor",
     empty: "Aún no hay variables",
+    libraries: "Bibliotecas",
+    addLibrary: "Biblioteca",
+    addLibraryHead: "Incluir una biblioteca (stack_include_contrib al principio de las variables de la pregunta)",
+    libraryIncluded: "ya incluida",
+    libraryFunctions: "Comandos de las bibliotecas incluidas",
+    functionsOf: "Insertar un comando de {file}",
   },
   text: {
     desc: "Lo que ven los estudiantes. Los campos de respuesta y la retroalimentación se insertan con los menús de la izquierda de la barra; los que aún no están colocados aparecen debajo del editor.",

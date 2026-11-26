@@ -381,6 +381,9 @@ a.tbtn, a.btn, a.mi { text-decoration: none; color: inherit; }
 .tmenu-head { padding: 4px 8px 6px; font-size: 12px; color: var(--ink-3); }
 .tmenu-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
 .tmenu-item:hover, .tmenu-item:focus-visible { background: var(--panel-2); outline: none; }
+.tmenu-item:disabled { cursor: default; opacity: .6; background: none; }
+.tmenu-item > svg { width: 14px; height: 14px; color: var(--accent); }
+.tmenu-pop.wide { min-width: 440px; max-width: min(560px, 90vw); }
 .tmenu-sub { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .state { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; white-space: nowrap; }
 .state svg { width: 13px; height: 13px; }
@@ -391,6 +394,7 @@ a.tbtn, a.btn, a.mi { text-decoration: none; color: inherit; }
 .tok-input { background: var(--tok-input-bg); color: var(--tok-input-ink); box-shadow: inset 0 0 0 1px var(--tok-input-line); }
 .tok-feedback { background: var(--tok-feedback-bg); color: var(--tok-feedback-ink); box-shadow: inset 0 0 0 1px var(--tok-feedback-line); }
 .tok-block { background: var(--tok-block-bg); color: var(--tok-block-ink); box-shadow: inset 0 0 0 1px var(--tok-block-line); }
+.tok-fn { background: var(--tok-expr-bg); color: var(--tok-expr-ink); box-shadow: inset 0 0 0 1px var(--tok-expr-line); }
 .tok.add { cursor: pointer; }
 .tok.add:hover { filter: brightness(.95); }
 .tok.add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

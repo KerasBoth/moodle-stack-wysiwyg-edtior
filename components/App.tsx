@@ -474,46 +474,79 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
   const readOnly = file?.role === "read";
   const shared = !!file && file.role !== "owner";
 
-  /** Bei mehreren Aufgaben in der Datei: alle oder nur die aktuelle herunterladen? null = abgebrochen. */
-  const askDownloadScope = useCallback(async (): Promise<"all" | "one" | null> => {
-    if (stackItems.length < 2) return "all";
-    const all = fileName ?? fileNameFromTitle(q?.name ?? "");
+  // Umfang beim Herunterladen: aktuelle Aufgabe, ganze Datei, alle eigenen Aufgaben einer Kategorie oder alle eigenen
+  type DownloadScope = "one" | "file" | "category" | "all";
+  const categoryName = categoryId == null ? null : categories.find((c) => c.id === categoryId)?.name ?? null;
+  const ALL_FILE_NAME = "stack-aufgaben.xml";
+
+  /** Fragt nach dem Umfang (nur wenn es mehr als eine Möglichkeit gibt); null = abgebrochen. */
+  const askDownloadScope = useCallback(async (): Promise<DownloadScope | null> => {
+    const options: { value: DownloadScope; label: string; detail: string }[] = [
+      { value: "one", label: t("editor.download.one", { name: q?.name || t("editor.sidebar.unnamed") }), detail: fileNameFromTitle(q?.name ?? "") },
+    ];
+    if (stackItems.length > 1) {
+      options.push({ value: "file", label: t("editor.download.file", { count: stackItems.length }), detail: fileName ?? fileNameFromTitle(q?.name ?? "") });
+    }
+    // Sammel-Export nur aus dem eigenen Bereich (geteilte Dateien gehören anderen)
+    if (!shared) {
+      if (categoryName) options.push({ value: "category", label: t("editor.download.category", { name: categoryName }), detail: fileNameFromTitle(categoryName) });
+      options.push({ value: "all", label: t("editor.download.all"), detail: ALL_FILE_NAME });
+    }
+    if (options.length === 1) return "one";
     const r = await dialogs.choose({
       title: t("editor.download.title"),
       message: t("editor.download.question"),
-      options: [
-        { value: "all", label: t("editor.download.all", { count: stackItems.length }), detail: all },
-        { value: "one", label: t("editor.download.one", { name: q?.name || t("editor.sidebar.unnamed") }), detail: fileNameFromTitle(q?.name ?? "") },
-      ],
+      options,
+      initial: stackItems.length > 1 ? "file" : "one",
       confirmLabel: t("editor.download.confirm"),
     });
-    return r === "all" || r === "one" ? r : null;
-  }, [stackItems.length, fileName, q, dialogs, t]);
+    return options.some((o) => o.value === r) ? (r as DownloadScope) : null;
+  }, [stackItems.length, fileName, q, shared, categoryName, dialogs, t]);
 
-  const download = useCallback((scope: "all" | "one" = "all", name?: string) => {
-    const one = scope === "one" && current;
-    const content = one ? writeQuiz(quizWithOnly(quiz, current.idx)) : xmlText();
+  const saveBlob = (content: string, name: string) => {
     const blob = new Blob([content], { type: "application/xml" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = one ? fileNameFromTitle(q?.name ?? "") : name ?? fileName ?? fileNameFromTitle(q?.name ?? "");
+    a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
-  }, [xmlText, fileName, q, quiz, current]);
+  };
 
-  /** XML herunterladen (ohne Speichern), bei mehreren Aufgaben mit Auswahl. */
+  /** Lädt im gewählten Umfang herunter; `saved` ist die gerade gespeicherte Datei (Name, ID für neue Dateien). */
+  const download = useCallback(async (scope: DownloadScope, saved?: FileInfo | null) => {
+    if (scope === "one" && current) {
+      saveBlob(writeQuiz(quizWithOnly(quiz, current.idx)), fileNameFromTitle(q?.name ?? ""));
+      return;
+    }
+    if (scope === "category" || scope === "all") {
+      try {
+        // die geöffnete Datei mit ihrem aktuellen Stand (auch ungespeichert)
+        const id = saved?.id ?? file?.id;
+        const { xml } = await api<{ xml: string }>("/api/files/export", {
+          body: { ...(scope === "category" ? { categoryId } : {}), current: { id: id ?? null, content: xmlText() } },
+        });
+        saveBlob(xml, scope === "category" && categoryName ? fileNameFromTitle(categoryName) : ALL_FILE_NAME);
+      } catch (e) {
+        notify(e instanceof Error ? e.message : String(e), true);
+      }
+      return;
+    }
+    saveBlob(xmlText(), saved?.name ?? fileName ?? fileNameFromTitle(q?.name ?? ""));
+  }, [xmlText, fileName, q, quiz, current, file?.id, categoryId, categoryName, notify]);
+
+  /** XML herunterladen (ohne Speichern), mit Auswahl des Umfangs. */
   const downloadWithChoice = useCallback(async () => {
     const scope = await askDownloadScope();
-    if (scope) download(scope);
+    if (scope) await download(scope);
   }, [askDownloadScope, download]);
 
   /** Erst in der Datenbank speichern (immer die ganze Datei), dann die XML-Datei für den Moodle-Import herunterladen. */
   const saveAndDownload = useCallback(async () => {
     const scope = await askDownloadScope();
     if (!scope) return;
-    if (file?.role === "read") { download(scope); return; }
+    if (file?.role === "read") { await download(scope); return; }
     const saved = await saveToServer();
-    if (saved) download(scope, saved.name);
+    if (saved) await download(scope, saved);
   }, [file?.role, saveToServer, download, askDownloadScope]);
 
   const copyXml = useCallback(async () => {

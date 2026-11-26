@@ -64,8 +64,10 @@ export default {
   },
   download: {
     title: "Stiahnuť XML",
-    question: "Súbor obsahuje viac otázok. Čo sa má stiahnuť?",
-    all: { one: "Všetky otázky v súbore ({count})", few: "Všetky otázky v súbore ({count})", other: "Všetky otázky v súbore ({count})" },
+    question: "Čo sa má stiahnuť?",
+    file: { one: "Všetky otázky v tomto súbore ({count})", few: "Všetky otázky v tomto súbore ({count})", other: "Všetky otázky v tomto súbore ({count})" },
+    category: "Všetky moje otázky v kategórii „{name}“",
+    all: "Všetky moje otázky (zo všetkých súborov)",
     one: "Iba aktuálna otázka: {name}",
     confirm: "Stiahnuť",
   },

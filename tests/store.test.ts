@@ -10,7 +10,7 @@ import pg from "pg";
 import Database from "better-sqlite3";
 import { type Db, POSTGRES_MIGRATIONS, SQLITE_MIGRATIONS, openPostgresDb, openSqliteDb } from "../lib/server/db.ts";
 import {
-  StoreError, type ShareRole, countUsers, createCategory, createFile, createUser, dashboard, deleteCategory, deleteFile, deleteUser,
+  StoreError, type ShareRole, countUsers, createCategory, createFile, createUser, dashboard, deleteCategory, deleteFile, deleteUser, exportFiles,
   getFile, listCategories, listFiles, listPeople, listShares, listUsers, login, logout, removeShare, renameCategory, setShare, setUserNames, setUserSettings,
   updateFile, userForToken,
 } from "../lib/server/store.ts";
@@ -120,6 +120,21 @@ for (const driver of DRIVERS) {
       await assert.rejects(setUserNames(db, 9999, "X", "Y"), status(404));
       await assert.rejects(setUserNames(db, b.id, "x".repeat(81), ""), status(400));
       await assert.rejects(createUser(db, "carl", "geheim123", false, { lastName: "y".repeat(81) }), status(400));
+    });
+
+    test("export: own files, all or by category", async () => {
+      const db = await open();
+      const u = await createUser(db, "anna", "geheim123", false);
+      const other = await createUser(db, "bob", "geheim123", false);
+      const cat = await createCategory(db, "Analysis", u.id);
+      await createFile(db, { name: "b", content: sample, categoryId: cat.id }, u.id);
+      await createFile(db, { name: "a", content: sample }, u.id);
+      const foreign = await createFile(db, { name: "fremd", content: sample }, other.id);
+      await setShare(db, other.id, foreign.id, u.id, "edit");
+      assert.deepEqual((await exportFiles(db, u.id)).map((f) => f.name), ["a.xml", "b.xml"]);
+      assert.deepEqual((await exportFiles(db, u.id, cat.id)).map((f) => f.name), ["b.xml"]);
+      assert.deepEqual((await exportFiles(db, u.id, null)).map((f) => f.name), ["a.xml"]);
+      assert.equal((await exportFiles(db, u.id))[0].content, sample);
     });
 
     test("profile settings: auto-save", async () => {

@@ -65,8 +65,10 @@ export default {
   },
   download: {
     title: "Télécharger le XML",
-    question: "Le fichier contient plusieurs questions. Que faut-il télécharger ?",
-    all: { one: "Toutes les questions du fichier ({count})", other: "Toutes les questions du fichier ({count})" },
+    question: "Que faut-il télécharger ?",
+    file: { one: "Toutes les questions de ce fichier ({count})", other: "Toutes les questions de ce fichier ({count})" },
+    category: "Toutes mes questions de la catégorie « {name} »",
+    all: "Toutes mes questions (de tous les fichiers)",
     one: "Seulement la question actuelle : {name}",
     confirm: "Télécharger",
   },

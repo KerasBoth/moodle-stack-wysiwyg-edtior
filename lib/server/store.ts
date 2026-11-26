@@ -309,6 +309,19 @@ export async function listFiles(
   return (await db.query<FileRow>(sql, args)).map(toFile);
 }
 
+/**
+ * Eigene Dateien mit Inhalt für den Export als eine XML-Datei: alle (category undefined), ohne Kategorie (null)
+ * oder einer Kategorie. Sortiert nach Dateiname.
+ */
+export async function exportFiles(db: Db, userId: number, category?: number | null): Promise<{ id: number; name: string; content: string }[]> {
+  const args: unknown[] = [userId];
+  let where = "owner_id = $1";
+  if (category === null) where += " AND category_id IS NULL";
+  else if (category !== undefined) { args.push(category); where += " AND category_id = $2"; }
+  return db.query<{ id: number; name: string; content: string }>(
+    `SELECT id, name, content FROM files WHERE ${where} ORDER BY lower(name), id`, args);
+}
+
 export async function getFile(db: Db, userId: number, id: number): Promise<FileFull> {
   const r = await db.get<FileRow>(`SELECT ${FILE_COLS}, f.content ${FILE_FROM} WHERE f.id = $2 AND ${FILE_VISIBLE}`, [userId, id]);
   if (!r) throw new StoreError("server.fileNotFound", undefined, 404);

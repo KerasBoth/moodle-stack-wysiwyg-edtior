@@ -64,8 +64,10 @@ export default {
   },
   download: {
     title: "XML herunterladen",
-    question: "Die Datei enthält mehrere Aufgaben. Was soll heruntergeladen werden?",
-    all: { one: "Alle Aufgaben der Datei ({count})", other: "Alle Aufgaben der Datei ({count})" },
+    question: "Was soll heruntergeladen werden?",
+    file: { one: "Alle Aufgaben dieser Datei ({count})", other: "Alle Aufgaben dieser Datei ({count})" },
+    category: "Alle meine Aufgaben der Kategorie „{name}“",
+    all: "Alle meine Aufgaben (aus allen Dateien)",
     one: "Nur die aktuelle Aufgabe: {name}",
     confirm: "Herunterladen",
   },

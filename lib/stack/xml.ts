@@ -351,9 +351,32 @@ export function quizWithOnly(quiz: Quiz, index: number): Quiz {
   if (!item) return { items: [] };
   let category: QuizItem | undefined;
   for (const it of quiz.items.slice(0, index)) {
-    if (it.kind === "raw" && /^<question\b[^>]*\btype\s*=\s*["']category["']/.test(it.xml.trim())) category = it;
+    if (it.kind === "raw" && it.xml.trim().startsWith("<question") && CATEGORY_RE.test(it.xml)) category = it;
   }
   return { items: category ? [category, item] : [item] };
+}
+
+const CATEGORY_RE = /<question\b[^>]*\btype\s*=\s*["']category["']/;
+
+/** Inhalt einer Moodle-XML-Datei ohne Kopf und <quiz>-Hülle (eine einzelne <question> bleibt, wie sie ist). */
+function quizBody(xml: string): string {
+  const s = xml.replace(/^﻿?\s*<\?xml[^>]*\?>/, "").trim();
+  const m = /<quiz\b[^>]*>([\s\S]*)<\/quiz>/.exec(s);
+  if (m) return m[1].trim();
+  return /^<question\b/.test(s) ? s : "";
+}
+
+/**
+ * Fügt mehrere Moodle-XML-Dateien zu einer zusammen (Export aller Aufgaben bzw. einer Kategorie).
+ * Der Inhalt bleibt wörtlich erhalten. Dateien ohne eigene Moodle-Kategorie kommen zuerst: Eine Kategorie
+ * gilt in Moodle für alle folgenden Fragen, sonst landeten sie beim Import in der Kategorie einer anderen Datei.
+ */
+export function combineQuizXml(files: { name: string; content: string }[]): string {
+  const parts = files.map((f) => ({ name: f.name, body: quizBody(f.content) })).filter((p) => p.body);
+  const ordered = [...parts.filter((p) => !CATEGORY_RE.test(p.body)), ...parts.filter((p) => CATEGORY_RE.test(p.body))];
+  let s = '<?xml version="1.0" encoding="UTF-8"?>\n<quiz>\n';
+  for (const p of ordered) s += `<!-- ${p.name.replace(/--+/g, "-")} -->\n${p.body}\n\n`;
+  return s + "</quiz>\n";
 }
 
 export function writeQuiz(quiz: Quiz): string {

@@ -64,8 +64,10 @@ export default {
   },
   download: {
     title: "Download XML",
-    question: "The file contains several questions. What should be downloaded?",
-    all: { one: "All questions in the file ({count})", other: "All questions in the file ({count})" },
+    question: "What should be downloaded?",
+    file: { one: "All questions in this file ({count})", other: "All questions in this file ({count})" },
+    category: "All my questions in the category “{name}”",
+    all: "All my questions (from all files)",
     one: "Only the current question: {name}",
     confirm: "Download",
   },

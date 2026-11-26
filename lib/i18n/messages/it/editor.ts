@@ -64,8 +64,10 @@ export default {
   },
   download: {
     title: "Scarica XML",
-    question: "Il file contiene più domande. Cosa vuoi scaricare?",
-    all: { one: "Tutte le domande del file ({count})", other: "Tutte le domande del file ({count})" },
+    question: "Cosa vuoi scaricare?",
+    file: { one: "Tutte le domande di questo file ({count})", other: "Tutte le domande di questo file ({count})" },
+    category: "Tutte le mie domande della categoria «{name}»",
+    all: "Tutte le mie domande (da tutti i file)",
     one: "Solo la domanda attuale: {name}",
     confirm: "Scarica",
   },

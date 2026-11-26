@@ -142,7 +142,8 @@ export function XmlViewer({ value }: { value: string }) {
   const extensions = useMemo(() => [xml(), EditorView.lineWrapping], []);
   return (
     <div className="cmwrap">
-      <CodeMirror value={value} editable={false} readOnly extensions={extensions} basicSetup={{ ...blockSetup, foldGutter: true }} theme="light" />
+      {/* nur readOnly (nicht editable={false}): so bleibt der Editor fokussierbar, Strg+A markiert nur den XML-Code */}
+      <CodeMirror value={value} readOnly extensions={extensions} basicSetup={{ ...blockSetup, foldGutter: true }} theme="light" />
     </div>
   );
 }

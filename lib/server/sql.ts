@@ -31,8 +31,14 @@ type PgRunner = { query: (sql: string, params?: unknown[]) => Promise<pg.QueryRe
 
 class PgDb implements Db {
   dialect: Dialect = "postgres";
-  private depth = 0;
-  constructor(private runner: PgRunner, private pool: pg.Pool | null, depth = 0) { this.depth = depth; }
+  private depth: number;
+  private runner: PgRunner;
+  private pool: pg.Pool | null;
+  constructor(runner: PgRunner, pool: pg.Pool | null, depth = 0) {
+    this.runner = runner;
+    this.pool = pool;
+    this.depth = depth;
+  }
 
   async query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
     return (await this.runner.query(sql, params)).rows as T[];
@@ -97,7 +103,12 @@ class SqliteDb implements Db {
   dialect: Dialect = "sqlite";
   /** better-sqlite3 arbeitet synchron auf einer Verbindung – Transaktionen werden deshalb nacheinander ausgeführt. */
   private lock: Promise<unknown> = Promise.resolve();
-  constructor(private db: Database.Database, private inTx = 0) {}
+  private db: Database.Database;
+  private inTx: number;
+  constructor(db: Database.Database, inTx = 0) {
+    this.db = db;
+    this.inTx = inTx;
+  }
 
   private async ready() {
     if (!this.inTx) await this.lock;

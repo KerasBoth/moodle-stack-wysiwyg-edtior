@@ -215,6 +215,6 @@ test("real rand_matrix.mac splits into its definitions", { skip: !process.env.ST
   assert.deepEqual(inc.errors, []);
   const st = splitStatements(inc.code.get(0)!);
   assert.ok(st.length >= 15, String(st.length));
-  assert.ok(st.every((s) => /^rand_[a-z_]+\(.*\)\s*:=/s.test(s)), st.find((s) => !/^rand_/.test(s)));
+  assert.ok(st.every((s) => /^rand_[a-z_]+\(.*\)\s*:=/s.test(s)), st.find((s) => !/^rand_/.test(s)) ?? "");
   assert.ok(st.some((s) => s.startsWith("rand_invertible(n,[k]):=")));
 });

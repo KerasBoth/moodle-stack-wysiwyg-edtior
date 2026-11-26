@@ -71,7 +71,7 @@ Built with Next.js, React, CodeMirror 6, MathJax 3, JSXGraph and MathLive. The u
 
 ## Quick start
 
-Requirements: **Node.js 22** or later.
+Requirements: **Node.js 22.18** or later (the tests run TypeScript directly with Node's built-in type stripping).
 
 ```bash
 npm install

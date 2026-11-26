@@ -40,7 +40,10 @@ export interface UserFunction { params: string[]; body: Expr }
 export class Env {
   vars = new Map<string, Expr>();
   funcs = new Map<string, UserFunction>();
-  constructor(public parent: Env | null = null) {}
+  parent: Env | null;
+  constructor(parent: Env | null = null) {
+    this.parent = parent;
+  }
 
   lookup(name: string): Expr | undefined {
     for (let e: Env | null = this; e; e = e.parent) {

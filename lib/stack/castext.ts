@@ -146,7 +146,14 @@ class Renderer {
   errors: Msg[] = [];
   jsxCounter = 0;
 
-  constructor(public env: Env, public ctx: Ctx, public opts: CasTextOptions) {}
+  env: Env;
+  ctx: Ctx;
+  opts: CasTextOptions;
+  constructor(env: Env, ctx: Ctx, opts: CasTextOptions) {
+    this.env = env;
+    this.ctx = ctx;
+    this.opts = opts;
+  }
 
   evalExpr(src: string, env: Env): Expr {
     const parts = splitTopLevel(src);

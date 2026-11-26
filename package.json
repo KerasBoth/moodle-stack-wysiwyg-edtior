@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-transform-types --no-warnings --test tests/*.test.ts",
+    "test": "node --no-warnings --test tests/*.test.ts",
     "package:synology": "node scripts/package-synology.mjs"
   },
   "dependencies": {

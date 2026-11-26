@@ -28,8 +28,12 @@ const OPERATORS = [
 
 /** Syntaxfehler mit Stelle; `.msg` für die Anzeige, `.message` bleibt deutsch. */
 export class MaximaSyntaxError extends LocalizedError {
-  constructor(key: MessageKey, params: Params | undefined, public from: number, public to: number) {
+  from: number;
+  to: number;
+  constructor(key: MessageKey, params: Params | undefined, from: number, to: number) {
     super(key, params);
+    this.from = from;
+    this.to = to;
     this.name = "MaximaSyntaxError";
   }
 }
@@ -109,7 +113,12 @@ const LBP: Record<string, number> = {
 
 class Parser {
   pos = 0;
-  constructor(public toks: Token[], public src: string) {}
+  toks: Token[];
+  src: string;
+  constructor(toks: Token[], src: string) {
+    this.toks = toks;
+    this.src = src;
+  }
 
   peek(): Token { return this.toks[this.pos]; }
   next(): Token {

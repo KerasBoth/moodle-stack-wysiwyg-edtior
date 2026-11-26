@@ -6,6 +6,7 @@ import { ANSWER_TESTS, answerTestText } from "@/lib/stack/answertests";
 import {
   CASTEXT_BLOCKS, CATEGORIES, FUNCTION_DOCS, STACK_JXG_DOCS, casTextBlockText, categoryLabel, docText,
 } from "@/lib/stack/docs";
+import type { MessageKey } from "@/lib/i18n";
 import { CONTRIB_LIBRARIES } from "@/lib/stack/includes";
 import { useT } from "./I18nProvider";
 import { IconX } from "./icons";
@@ -158,7 +159,9 @@ export default function Reference({ onClose, notify }: { onClose: () => void; no
                 <button className="btn small" onClick={() => insert(`stack_include_contrib("${l.file}");`)}>{t("editor.reference.insert")}</button>
               </div>
               <p>{desc}</p>
-              {l.functions.length > 0 && <div className="ret"><b>{t("editor.reference.mainFunctions")}</b> <code>{l.functions.join(", ")}</code></div>}
+              {l.functions.length > 0 && <div className="ret"><b>{t("editor.reference.mainFunctions")}</b> {l.functions.map((fn, i) => (
+                <span key={fn}>{i > 0 && ", "}<code title={t(`reference.libraryFunctions.${fn}` as MessageKey)}>{l.signatures[fn]}</code></span>
+              ))}</div>}
             </div>
           ))}
         </div>

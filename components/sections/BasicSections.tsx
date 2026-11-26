@@ -185,16 +185,20 @@ export function VariablesSection({ q, update, build, seed }: SectionProps) {
         {active.length > 0 && (
           <TGroup label={t("sections.variables.libraryFunctions")}>
             {active.map(({ l }) => (
-              <TMenu key={l.id} label={l.id} icon={<IconBraces />}>
+              <TMenu key={l.id} label={l.id} icon={<IconBraces />} wide>
                 {(close) => (
                   <>
                     <div className="tmenu-head">{t("sections.variables.functionsOf", { file: l.file })}</div>
-                    {l.functions.map((fn) => (
-                      <button key={fn} type="button" role="menuitem" className="tmenu-item" onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => { insertSnippet(viewRef.current, `${fn}(|)`); close(); }}>
-                        <span className="tok tok-fn">{fn}</span>
-                      </button>
-                    ))}
+                    {l.functions.map((fn) => {
+                      const desc = t(`reference.libraryFunctions.${fn}` as MessageKey);
+                      return (
+                        <button key={fn} type="button" role="menuitem" className="tmenu-item fn-item" title={`${l.signatures[fn]}\n${desc}`}
+                          onMouseDown={(e) => e.preventDefault()} onClick={() => { insertSnippet(viewRef.current, `${fn}(|)`); close(); }}>
+                          <span className="tok tok-fn">{l.signatures[fn]}</span>
+                          <span className="tmenu-sub">{desc}</span>
+                        </button>
+                      );
+                    })}
                   </>
                 )}
               </TMenu>

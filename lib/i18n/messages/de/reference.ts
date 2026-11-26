@@ -2,6 +2,8 @@
 // Funktionsnamen, Signaturen und Code bleiben in allen Sprachen gleich; Schlüssel unter `fn` nach docKey().
 // Kein Schlüssel darf „other“ heißen (sonst gälte das Objekt als Plural).
 
+import libraryFunctions from "./libfunctions.ts";
+
 export default {
   cat: {
     random: "Zufall",
@@ -252,6 +254,7 @@ export default {
     vectorgeometry: "Vektorgeometrie: Parameterdarstellungen von Geraden und Ebenen prüfen, zerlegen und anzeigen; prüfen, ob ein Punkt in einem affinen Unterraum bzw. ein Vektor in einem Unterraum liegt.",
     vectorspaces: "Unterräume: Einheitsvektoren, Projektion, Orthogonalisieren und Normieren, lineare Unabhängigkeit, Zeilen-, Spalten- und Unterraum-Äquivalenz, Basis bilden, Zeilenraum, Kokern und Projektionsmatrix.",
   },
+  libraryFunctions,
   includes: {
     forms: {
       contrib: "lädt eine Bibliothek aus stack/maxima/contrib von STACK.",

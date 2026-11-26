@@ -1,4 +1,5 @@
 import type { Messages } from "../../types.ts";
+import libraryFunctions from "./libfunctions.ts";
 
 export default {
   cat: {
@@ -232,6 +233,7 @@ export default {
     vectorgeometry: "Vector geometry: check, split and display vector parametric equations of lines and planes; check whether a point lies in an affine subspace or a vector in a subspace.",
     vectorspaces: "Subspaces: unit vectors, projection, orthogonalisation and normalisation, linear independence, row, column and subspace equivalence, building a basis, row space, cokernel and projection matrix.",
   },
+  libraryFunctions,
   includes: {
     forms: {
       contrib: "loads a library from STACK's stack/maxima/contrib.",

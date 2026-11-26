@@ -1,4 +1,5 @@
 import type { Messages } from "../../types.ts";
+import libraryFunctions from "./libfunctions.ts";
 
 export default {
   cat: {
@@ -232,6 +233,7 @@ export default {
     vectorgeometry: "Geometria vettoriale: verificare, scomporre e visualizzare equazioni parametriche vettoriali di rette e piani; verificare se un punto appartiene a un sottospazio affine o un vettore a un sottospazio.",
     vectorspaces: "Sottospazi: vettori unitari, proiezione, ortogonalizzazione e normalizzazione, indipendenza lineare, equivalenza per righe, per colonne e di sottospazi, costruzione di una base, spazio delle righe, conucleo e matrice di proiezione.",
   },
+  libraryFunctions,
   includes: {
     forms: {
       contrib: "carica una libreria da stack/maxima/contrib di STACK.",

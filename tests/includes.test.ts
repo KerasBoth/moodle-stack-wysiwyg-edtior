@@ -243,3 +243,16 @@ test("library button: recognises included contrib libraries", () => {
   assert.ok(includedContribFiles(splitStatements(added)).has("validators.mac"));
   assert.equal(parseIncludeStatement(splitStatements(added)[2])?.ok, true);
 });
+
+test("library functions: every function has a signature and a description in every language", () => {
+  const all = CONTRIB_LIBRARIES.flatMap((l) => l.functions);
+  assert.equal(new Set(all).size, all.length, "Funktionsname doppelt");
+  for (const l of CONTRIB_LIBRARIES) {
+    for (const fn of l.functions) assert.ok(l.signatures[fn]?.startsWith(`${fn}(`), `${fn}: ${l.signatures[fn]}`);
+  }
+  for (const [locale, m] of Object.entries(MESSAGES)) {
+    const texts = m.reference.libraryFunctions as Record<string, string>;
+    assert.deepEqual(Object.keys(texts).sort(), [...all].sort(), locale);
+    for (const fn of all) assert.ok(texts[fn].length > 10, `${locale}: ${fn}`);
+  }
+});

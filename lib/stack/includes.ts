@@ -11,13 +11,17 @@ export const CONTRIB_BASE = "https://raw.githubusercontent.com/maths/moodle-qtyp
 
 /**
  * Bibliotheken in stack/maxima/contrib (ohne *_test.mac und proofsamples/), für Referenz, Vervollständigung
- * und Hover. `functions`: wichtige Funktionen laut Quelltext der Datei (Stand November 2026); die Beschreibung
- * steht unter `reference.libraries.<id>` in lib/i18n/messages.
+ * und Hover. Funktionen mit Signatur laut Quelltext der Datei (Stand November 2026; [x] = optional, … = beliebig
+ * viele). In matrix.mac (erzeugter Code mit Namen wie %_si1) sind die Parameternamen aus dem Code abgeleitet.
+ * Beschreibungen stehen unter `reference.libraries.<id>` bzw. `reference.libraryFunctions.<name>` in lib/i18n/messages.
  */
 export interface ContribLibrary {
   id: LibraryId;
   file: string;
+  /** Funktionsnamen */
   functions: string[];
+  /** Signatur je Funktion, z. B. rand_matrix → "rand_matrix(m, n, [k])" */
+  signatures: Record<string, string>;
   /** Kompatibilitätsdatei: neuere STACK-Versionen haben die Funktionen im Kern (kein Hinweis auf fehlende Einbindung). */
   core?: boolean;
 }
@@ -26,22 +30,58 @@ export type LibraryId =
   | "builder" | "chemistry" | "eigenlib" | "linearalgebra_contrib" | "matchlib" | "matrix" | "matrixfactorizations"
   | "prooflib" | "rand_matrix" | "validators" | "vectorcalculus" | "vectorgeometry" | "vectorspaces";
 
-const lib = (id: LibraryId, functions: string[], core = false): ContribLibrary => ({ id, file: `${id}.mac`, functions, core });
+const lib = (id: LibraryId, sigs: string[], core = false): ContribLibrary => {
+  const functions = sigs.map((s) => s.slice(0, s.indexOf("(")));
+  return { id, file: `${id}.mac`, functions, signatures: Object.fromEntries(functions.map((f, i) => [f, sigs[i]])), core };
+};
 
 export const CONTRIB_LIBRARIES: ContribLibrary[] = [
-  lib("builder", ["builder_correct", "builder_sol", "builder_add_pos", "builder_check_rules", "builder_check_present", "builder_check_precedes"]),
+  lib("builder", [
+    "builder_correct(opts)", "builder_sol(opts)", "builder_add_pos(opts)", "builder_check_rules(ans, opts, rules)",
+    "builder_check_present(ans, key)", "builder_check_precedes(ans, key_a, key_b)",
+  ]),
   lib("chemistry", []),
-  lib("eigenlib", ["eigenvectorp", "eigenvaluep", "get_eigenvalue", "get_eigenvector", "alg_mult", "geo_mult", "Rayleigh"]),
-  lib("linearalgebra_contrib", ["c", "r", "vec_convert", "col_vecp", "row_vecp", "vectorp", "diagp", "squarep", "cols_to_matrix", "matrix_to_cols", "mat_solve", "pinv"], true),
-  lib("matchlib", ["match_correct", "match_interpret", "match_answer", "group_answer", "match_transpose", "match_decode", "match_encode"]),
-  lib("matrix", ["disp_eqns", "mat_disp_eqns", "setrowmx", "setcolmx", "rowscale", "columnscale", "triu", "tril", "REFp", "diagonalizablep", "symp", "invertiblep", "orth_matrixp", "aug", "de_aug"], true),
-  lib("matrixfactorizations", ["QR", "SVD", "SVD_red", "diagonalize", "get_Jordan_form"]),
-  lib("prooflib", ["proof", "proof_iff", "proof_cases", "proof_ind", "proof_display", "proof_display_para", "proof_parsons_interpret", "proof_parsons_key_json", "proof_assessment", "proof_assessment_display"]),
-  lib("rand_matrix", ["rand_matrix", "rand_invertible", "rand_orth", "rand_integer_invertible", "rand_diagonalizable", "rand_defective", "rand_diag", "rand_triu", "rand_tril", "rand_perm_matrix", "rand_matrix_list", "rand_matrix_list_no_replacement"]),
-  lib("validators", ["validate_underscore", "validate_nofunctions", "validate_all_one_letter_variables", "validate_interval_syntax"]),
-  lib("vectorcalculus", ["grad", "div", "curl", "dir_deriv"]),
-  lib("vectorgeometry", ["linear_combinationp", "constant_term", "vector_parametric_parts", "vector_parametric_display", "point_in_affine_spacep", "vector_in_spacep"]),
-  lib("vectorspaces", ["unit_vecp", "proj", "orthogonalize", "normalize", "lin_indp", "row_equivp", "col_equivp", "subspace_equivp", "remove_dep", "basisify", "rowspace", "nullTspace", "projection_matrix"]),
+  lib("eigenlib", [
+    "eigenvectorp(v, M, [L])", "eigenvaluep(L, M, [v])", "get_eigenvalue(v, M)", "get_eigenvector(L, M, [orthonormalize])",
+    "alg_mult(M, L)", "geo_mult(M, L)", "Rayleigh(M, v)",
+  ]),
+  lib("linearalgebra_contrib", [
+    "c(x1, x2, …)", "r(x1, x2, …)", "vec_convert(ex)", "col_vecp(ex)", "row_vecp(ex)", "vectorp(ex)", "diagp(M)", "squarep(M)",
+    "cols_to_matrix(L)", "matrix_to_cols(M)", "mat_solve(A, b, [lstsq])", "pinv(M)",
+  ], true),
+  lib("matchlib", [
+    "match_correct(ans, steps, [rows])", "match_interpret(st, [rows])", "match_answer(ans, steps, [rows])", "group_answer(ans, steps)",
+    "match_transpose(ans)", "match_decode(st, [rows])", "match_encode(steps)",
+  ]),
+  lib("matrix", [
+    "disp_eqns(eqns, vars)", "mat_disp_eqns(A, b, vars)", "setrowmx(r, i, M)", "setcolmx(c, j, M)", "rowscale(M, i, k)",
+    "columnscale(M, j, k)", "triu(M)", "tril(M)", "REFp(M, [rref])", "diagonalizablep(M)", "symp(M)", "invertiblep(M)",
+    "orth_matrixp(M)", "aug(A, b)", "de_aug(M)",
+  ], true),
+  lib("matrixfactorizations", ["QR(M)", "SVD(M)", "SVD_red(M)", "diagonalize(M)", "get_Jordan_form(M)"]),
+  lib("prooflib", [
+    "proof(s1, s2, …)", "proof_iff(p1, p2)", "proof_cases(j, c1, c2, …)", "proof_ind(s, p1, p2, c)",
+    "proof_display(proof, steps)", "proof_display_para(proof, steps)", "proof_parsons_interpret(st)",
+    "proof_parsons_key_json(proof, steps)", "proof_assessment(sa, tal)", "proof_assessment_display(saa, pf)",
+  ]),
+  lib("rand_matrix", [
+    "rand_matrix(m, n, [k])", "rand_invertible(n, [k])", "rand_orth(n, [k])", "rand_integer_invertible(n, [k])",
+    "rand_diagonalizable(n, [k])", "rand_defective(n, [k])", "rand_diag(m, n, [k])", "rand_triu(m, n, [k])", "rand_tril(m, n, [k])",
+    "rand_perm_matrix(n)", "rand_matrix_list(m, n, L)", "rand_matrix_list_no_replacement(m, n, L)",
+  ]),
+  lib("validators", [
+    "validate_underscore(ex)", "validate_nofunctions(ex)", "validate_all_one_letter_variables(ex)", "validate_interval_syntax(ex)",
+  ]),
+  lib("vectorcalculus", ["grad(f, [vars])", "div(u, [vars])", "curl(u, [vars])", "dir_deriv(f, u, [vars])"]),
+  lib("vectorgeometry", [
+    "linear_combinationp(ex)", "constant_term(ex, [exclude_params])", "vector_parametric_parts(vec, [exclude_params])",
+    "vector_parametric_display(parts)", "point_in_affine_spacep(p, parts)", "vector_in_spacep(v, dir_vecs, [allow_zero])",
+  ]),
+  lib("vectorspaces", [
+    "unit_vecp(ex)", "proj(u, v, [sp])", "orthogonalize(L, [sp])", "normalize(M, [sp])", "lin_indp(ex)", "row_equivp(ex, ta)",
+    "col_equivp(ex, ta)", "subspace_equivp(ex, ta)", "remove_dep(ex)", "basisify(M, [orth])", "rowspace(M)", "nullTspace(M)",
+    "projection_matrix(M)",
+  ]),
 ];
 
 export const LIBRARY_BY_FILE = new Map(CONTRIB_LIBRARIES.map((l) => [l.file, l]));

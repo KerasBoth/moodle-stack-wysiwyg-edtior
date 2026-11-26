@@ -1,4 +1,5 @@
 import type { Messages } from "../../types.ts";
+import libraryFunctions from "./libfunctions.ts";
 
 export default {
   cat: {
@@ -232,6 +233,7 @@ export default {
     vectorgeometry: "Vektorová geometria: overenie, rozklad a zobrazenie parametrických vektorových rovníc priamok a rovín; overenie, či bod leží v afinnom podpriestore alebo vektor v podpriestore.",
     vectorspaces: "Podpriestory: jednotkové vektory, projekcia, ortogonalizácia a normovanie, lineárna nezávislosť, riadková, stĺpcová a podpriestorová ekvivalencia, vytvorenie bázy, riadkový priestor, kojadro a projekčná matica.",
   },
+  libraryFunctions,
   includes: {
     forms: {
       contrib: "načíta knižnicu zo stack/maxima/contrib v STACK.",

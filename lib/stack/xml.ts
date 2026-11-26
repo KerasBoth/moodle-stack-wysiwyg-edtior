@@ -7,6 +7,7 @@ import {
   INPUT_FIELDS, NODE_BRANCH_FIELDS, NODE_FIELDS_BEFORE, SCALAR_FIELDS, TEXT_FIELDS, newUid,
 } from "./model.ts";
 import { LocalizedError, type MessageKey, type Msg, type Params } from "../i18n/index.ts";
+import { fileNameFromTitle } from "../filename.ts";
 
 // ---- Mini-XML-Parser ---------------------------------------------------------
 
@@ -377,6 +378,35 @@ export function combineQuizXml(files: { name: string; content: string }[]): stri
   let s = '<?xml version="1.0" encoding="UTF-8"?>\n<quiz>\n';
   for (const p of ordered) s += `<!-- ${p.name.replace(/--+/g, "-")} -->\n${p.body}\n\n`;
   return s + "</quiz>\n";
+}
+
+/**
+ * Jede STACK-Aufgabe der Dateien als eigene XML-Datei (mit der Moodle-Kategorie davor), Dateiname aus dem
+ * Aufgabentitel, doppelte Namen nummeriert (-2, -3 …). Nicht lesbare Dateien kommen unverändert mit ihrem Namen.
+ */
+export function splitIntoQuestionFiles(files: { name: string; content: string }[]): { name: string; content: string }[] {
+  const out: { name: string; content: string }[] = [];
+  const used = new Set<string>();
+  const unique = (name: string) => {
+    const base = name.replace(/\.xml$/i, "");
+    let n = `${base}.xml`;
+    for (let i = 2; used.has(n.toLowerCase()); i++) n = `${base}-${i}.xml`;
+    used.add(n.toLowerCase());
+    return n;
+  };
+  for (const f of files) {
+    let quiz: Quiz;
+    try {
+      quiz = parseQuiz(f.content);
+    } catch {
+      out.push({ name: unique(f.name || "stack-aufgabe.xml"), content: f.content });
+      continue;
+    }
+    quiz.items.forEach((it, i) => {
+      if (it.kind === "stack") out.push({ name: unique(fileNameFromTitle(it.q.name)), content: writeQuiz(quizWithOnly(quiz, i)) });
+    });
+  }
+  return out;
 }
 
 export function writeQuiz(quiz: Quiz): string {

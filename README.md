@@ -20,7 +20,7 @@ Built with Next.js, React, CodeMirror 6, MathJax 3, JSXGraph and MathLive. The u
 
 ### Editing
 
-- **Moodle XML import and export** — open questions from the database, upload files or drag and drop them in. Files containing several questions are supported, and unknown XML elements are preserved unchanged on save. When downloading you choose the scope: the current question only, the whole file, all your questions in its category, or all your questions, combined into one XML file (files without a Moodle category come first, so the import does not file them under another file's category).
+- **Moodle XML import and export** — open questions from the database, upload files or drag and drop them in. Files containing several questions are supported, and unknown XML elements are preserved unchanged on save. When downloading you choose the scope: the current question only, the whole file, all your questions in its category, all your questions combined into one XML file, or all your questions as separate files (a ZIP with one XML file per question) (files without a Moodle category come first, so the import does not file them under another file's category).
 - **Maxima editor** for question variables, feedback variables, model answers and PRT nodes:
   - autocompletion for about 150 STACK and Maxima functions and for your own variables (showing their current values),
   - hover documentation with signature, description, return value and example,

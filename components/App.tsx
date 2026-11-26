@@ -475,9 +475,10 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
   const shared = !!file && file.role !== "owner";
 
   // Umfang beim Herunterladen: aktuelle Aufgabe, ganze Datei, alle eigenen Aufgaben einer Kategorie oder alle eigenen
-  type DownloadScope = "one" | "file" | "category" | "all";
+  type DownloadScope = "one" | "file" | "category" | "all" | "allZip";
   const categoryName = categoryId == null ? null : categories.find((c) => c.id === categoryId)?.name ?? null;
   const ALL_FILE_NAME = "stack-aufgaben.xml";
+  const ZIP_FILE_NAME = "stack-aufgaben.zip";
 
   /** Fragt nach dem Umfang (nur wenn es mehr als eine Möglichkeit gibt); null = abgebrochen. */
   const askDownloadScope = useCallback(async (): Promise<DownloadScope | null> => {
@@ -491,6 +492,7 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
     if (!shared) {
       if (categoryName) options.push({ value: "category", label: t("editor.download.category", { name: categoryName }), detail: fileNameFromTitle(categoryName) });
       options.push({ value: "all", label: t("editor.download.all"), detail: ALL_FILE_NAME });
+      options.push({ value: "allZip", label: t("editor.download.allZip"), detail: ZIP_FILE_NAME });
     }
     if (options.length === 1) return "one";
     const r = await dialogs.choose({
@@ -503,8 +505,8 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
     return options.some((o) => o.value === r) ? (r as DownloadScope) : null;
   }, [stackItems.length, fileName, q, shared, categoryName, dialogs, t]);
 
-  const saveBlob = (content: string, name: string) => {
-    const blob = new Blob([content], { type: "application/xml" });
+  const saveBlob = (content: string | Blob, name: string) => {
+    const blob = typeof content === "string" ? new Blob([content], { type: "application/xml" }) : content;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -516,6 +518,23 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
   const download = useCallback(async (scope: DownloadScope, saved?: FileInfo | null) => {
     if (scope === "one" && current) {
       saveBlob(writeQuiz(quizWithOnly(quiz, current.idx)), fileNameFromTitle(q?.name ?? ""));
+      return;
+    }
+    if (scope === "allZip") {
+      // jede eigene Aufgabe als eigene XML-Datei, zusammen in einem ZIP
+      try {
+        const res = await fetch("/api/files/export", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ format: "zip", current: { id: saved?.id ?? file?.id ?? null, content: xmlText() } }),
+        });
+        if (!res.ok) {
+          const j = await res.json().catch(() => null) as { error?: string } | null;
+          throw new Error(j?.error ?? t("editor.download.failed"));
+        }
+        saveBlob(await res.blob(), ZIP_FILE_NAME);
+      } catch (e) {
+        notify(e instanceof Error ? e.message : String(e), true);
+      }
       return;
     }
     if (scope === "category" || scope === "all") {
@@ -532,7 +551,7 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
       return;
     }
     saveBlob(xmlText(), saved?.name ?? fileName ?? fileNameFromTitle(q?.name ?? ""));
-  }, [xmlText, fileName, q, quiz, current, file?.id, categoryId, categoryName, notify]);
+  }, [xmlText, fileName, q, quiz, current, file?.id, categoryId, categoryName, notify, t]);
 
   /** XML herunterladen (ohne Speichern), mit Auswahl des Umfangs. */
   const downloadWithChoice = useCallback(async () => {

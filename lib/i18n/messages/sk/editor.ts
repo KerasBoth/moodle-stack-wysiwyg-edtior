@@ -68,6 +68,8 @@ export default {
     file: { one: "Všetky otázky v tomto súbore ({count})", few: "Všetky otázky v tomto súbore ({count})", other: "Všetky otázky v tomto súbore ({count})" },
     category: "Všetky moje otázky v kategórii „{name}“",
     all: "Všetky moje otázky (zo všetkých súborov)",
+    allZip: "Všetky moje otázky ako samostatné súbory (ZIP, jeden súbor XML na otázku)",
+    failed: "Stiahnutie zlyhalo",
     one: "Iba aktuálna otázka: {name}",
     confirm: "Stiahnuť",
   },

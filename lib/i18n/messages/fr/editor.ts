@@ -69,6 +69,8 @@ export default {
     file: { one: "Toutes les questions de ce fichier ({count})", other: "Toutes les questions de ce fichier ({count})" },
     category: "Toutes mes questions de la catégorie « {name} »",
     all: "Toutes mes questions (de tous les fichiers)",
+    allZip: "Toutes mes questions en fichiers séparés (ZIP, un fichier XML par question)",
+    failed: "Échec du téléchargement",
     one: "Seulement la question actuelle : {name}",
     confirm: "Télécharger",
   },

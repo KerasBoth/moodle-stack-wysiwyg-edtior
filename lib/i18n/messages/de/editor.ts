@@ -68,6 +68,8 @@ export default {
     file: { one: "Alle Aufgaben dieser Datei ({count})", other: "Alle Aufgaben dieser Datei ({count})" },
     category: "Alle meine Aufgaben der Kategorie „{name}“",
     all: "Alle meine Aufgaben (aus allen Dateien)",
+    allZip: "Alle meine Aufgaben als einzelne Dateien (ZIP, eine XML-Datei je Aufgabe)",
+    failed: "Herunterladen fehlgeschlagen",
     one: "Nur die aktuelle Aufgabe: {name}",
     confirm: "Herunterladen",
   },

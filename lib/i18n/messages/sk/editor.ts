@@ -145,6 +145,11 @@ export default {
   },
   reference: {
     title: "Referencia funkcií",
+    libraries: "Knižnice",
+    library: "Knižnica",
+    includeForms: "Načítanie knižníc",
+    includeRules: "Pravidlá",
+    mainFunctions: "Hlavné funkcie:",
     functions: { one: "{count} funkcia", few: "{count} funkcie", other: "{count} funkcií" },
     searchPlaceholder: "Hľadať: rand, zoznam, derivácia…",
     all: "Všetky",

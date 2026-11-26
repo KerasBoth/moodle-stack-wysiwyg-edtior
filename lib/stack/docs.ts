@@ -190,7 +190,8 @@ export const FUNCTION_DOCS: FnDoc[] = [
   d("output", "dispsf", "dispsf(x, n)", "display"),
   d("output", "stackunits", "stackunits(num, unit)", "expr", "stackunits(9.81, m/s^2)"),
   d("output", "texput", "texput(name, \"tex\")", "done", "texput(v, \"\\\\vec{v}\")"),
-  d("output", "stack_include", "stack_include(\"url\")", "done"),
+  d("output", "stack_include", "stack_include(\"url\")", "done", "stack_include(\"contrib://validators.mac\");"),
+  d("output", "stack_include_contrib", "stack_include_contrib(\"name.mac\")", "done", "stack_include_contrib(\"rand_matrix.mac\");\nM: rand_invertible(3);"),
 
   // ---- Multiple Choice
   d("mcq", "mcq_correct", "mcq_correct(ta)", "list", "first(mcq_correct([[a,false],[b,true]])) → b"),

@@ -2,6 +2,7 @@
 // erzeugt das Maxima-Programm und liest die markierte Ausgabe wieder ein. Ohne Netzwerkzugriff, daher testbar.
 
 import { LocalizedError, type Msg } from "../i18n/index.ts";
+import { parseIncludeStatement } from "./includes.ts";
 
 export interface CasRequest {
   questionvariables: string;
@@ -63,8 +64,13 @@ export function assignedNames(statements: string[]): string[] {
 
 const NAME_RE = /^[A-Za-z_%][A-Za-z0-9_]*$/;
 
-/** Maxima-Programm für den Server; jede Anweisung einzeln mit errcatch, Ausgabe zwischen Markierungen. */
-export function buildProgram(req: CasRequest): string {
+/**
+ * Maxima-Programm für den Server; jede Anweisung einzeln mit errcatch, Ausgabe zwischen Markierungen.
+ * `included`: Code der eingebundenen Bibliotheken je Anweisungsnummer (stack_include/stack_include_contrib).
+ * Er steht wie in STACK an der Stelle der Einbindung; Fehler darin gehören zu dieser Anweisung.
+ * Einbindungen ohne Code (nicht geladen oder ungültig) werden nicht an Maxima geschickt.
+ */
+export function buildProgram(req: CasRequest, included?: ReadonlyMap<number, string>): string {
   const statements = splitStatements(req.questionvariables);
   const names = [...new Set([...assignedNames(statements), ...(req.names ?? [])])].filter((n) => NAME_RE.test(n));
   const seed = Math.trunc(Number(req.seed)) || 1;
@@ -76,7 +82,8 @@ export function buildProgram(req: CasRequest): string {
   ];
   statements.forEach((s, i) => {
     lines.push(`print("${MARK}:S:${i}")$`);
-    lines.push(`if errcatch(${s})=[] then print("${MARK}:ERR")$`);
+    const code = parseIncludeStatement(s) ? splitStatements(included?.get(i) ?? "") : [s];
+    for (const c of code) lines.push(`if errcatch(${c})=[] then print("${MARK}:ERR")$`);
   });
   lines.push(`print("${MARK}:S:END")$`);
   for (const n of names) {

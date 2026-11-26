@@ -145,6 +145,11 @@ export default {
   },
   reference: {
     title: "Riferimento funzioni",
+    libraries: "Librerie",
+    library: "Libreria",
+    includeForms: "Includere librerie",
+    includeRules: "Regole",
+    mainFunctions: "Funzioni principali:",
     functions: { one: "{count} funzione", other: "{count} funzioni" },
     searchPlaceholder: "Cerca: rand, lista, derivata…",
     all: "Tutte",

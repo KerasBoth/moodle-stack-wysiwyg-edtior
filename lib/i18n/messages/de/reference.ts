@@ -196,6 +196,7 @@ export default {
     stackunits: "Zahl mit Einheit (für Eingabetyp units).",
     texput: "Legt die LaTeX-Darstellung eines Symbols fest.",
     stack_include: "Bindet externe Maxima-Bibliotheken ein (STACK ≥ 4.4).",
+    stack_include_contrib: "Bindet eine Bibliothek aus stack/maxima/contrib von STACK ein; Übersicht unter „Bibliotheken“. Im Editor nur mit Maxima-Server ausgewertet.",
     // Multiple Choice
     mcq_correct: "Liefert die als richtig markierten Werte einer MC-Musterlösung [[wert, true/false, anzeige], …].",
     mcq_incorrect: "Liefert die als falsch markierten Werte.",
@@ -235,6 +236,40 @@ export default {
   // Erläuterung der Platzhalter im Referenzpanel; {at} … {feedback} werden als Code eingesetzt
   casTextHelp: "{at} setzt den Wert als LaTeX ein (außerhalb von Formeln automatisch mit \\( \\)), {hash} als reinen Maxima-Text (z. B. für JavaScript). Mit {nosimp} wird nicht vereinfacht. Platzhalter {input}, {validation} und {feedback} binden Eingaben und Rückmeldungen ein.",
   // Kurzbeschreibung (nach „Name – “), Beschreibung, Hinweis zur Testoption
+  // Bibliotheken aus stack/maxima/contrib (lib/stack/includes.ts), nach Kopf und Kommentaren der Dateien
+  libraries: {
+    builder: "Für Beweis-Baukasten-Aufgaben (proof builder): Die Lehrerantwort ist eine Liste aus [Schlüssel, Satz, Position]. Liefert die richtige Reihenfolge und die Musterlösung und prüft Regeln (vorhanden, vorher/nachher, benötigt, ausgeschlossen, verlangt).",
+    chemistry: "Chemie: Die Funktionen und Daten bis Mai 2026 gehören inzwischen zum Kern von STACK; die Datei ruft nur stack_chemistry_declare(true) auf.",
+    eigenlib: "Eigenwerte und Eigenvektoren: Prüft, ob ein Vektor Eigenvektor bzw. eine Zahl Eigenwert einer Matrix ist, bestimmt Eigenwert und Eigenvektor, algebraische und geometrische Vielfachheit und den Rayleigh-Quotienten. Nutzt die lineare Algebra aus dem Kern von STACK.",
+    linearalgebra_contrib: "Grundfunktionen der linearen Algebra: Spalten- und Zeilenvektoren mit c(…) und r(…), Umwandlung und Prädikate für Vektoren und Matrizen, Matrix aus Spalten, Lösen von Gleichungssystemen, Pseudoinverse. Seit STACK 4.9.0 im Kern enthalten; die Datei ist für ältere Versionen gedacht.",
+    matchlib: "Für Zuordnungsaufgaben mit dem Block [[parsons]]: Liest die Antwort aus und bringt sie in eine Form, die PRTs auswerten können; erzeugt die Musterlösung im erwarteten Format.",
+    matrix: "Matrixfunktionen (erzeugte Kompatibilitätsdatei, auch für ältere STACK-Versionen): Gleichungssysteme anzeigen, Zeilen, Spalten und Diagonale setzen oder skalieren, Dreiecks- und Diagonalteile, Prädikate (Zeilenstufenform, diagonalisierbar, symmetrisch, invertierbar, orthogonal) und erweiterte Matrix.",
+    matrixfactorizations: "Matrixzerlegungen: QR-Zerlegung, Singulärwertzerlegung (vollständig und reduziert), Diagonalisierung und Jordan-Normalform.",
+    prooflib: "Darstellen, Setzen und Bewerten von Beweisen, vor allem für Parsons-Aufgaben: Beweistypen wie proof(), proof_iff(), proof_cases() und proof_ind(), Anzeige der Beweisschritte und Bewertung über den Damerau-Levenshtein-Abstand.",
+    rand_matrix: "Zufallsmatrizen mit ganzzahligen Einträgen: beliebig, invertierbar (auch mit ganzzahliger Inverser), orthogonal, diagonalisierbar, defektiv, Diagonal- und Dreiecksmatrizen, Permutationsmatrizen sowie Matrizen mit Einträgen aus einer Liste (mit oder ohne Zurücklegen).",
+    validators: "Eigene Validierungsfunktionen für Eingaben (Option validator): verbieten Unterstriche oder selbst definierte Funktionen, erlauben nur einbuchstabige Variablen oder geben Hinweise zur Schreibweise von Intervallen (cc/oo). Die Meldungen sind englisch.",
+    vectorcalculus: "Vektoranalysis: Gradient, Divergenz, Rotation und Richtungsableitung. Mit return_vect: false kommen Vektoren als Liste statt als Spaltenmatrix zurück.",
+    vectorgeometry: "Vektorgeometrie: Parameterdarstellungen von Geraden und Ebenen prüfen, zerlegen und anzeigen; prüfen, ob ein Punkt in einem affinen Unterraum bzw. ein Vektor in einem Unterraum liegt.",
+    vectorspaces: "Unterräume: Einheitsvektoren, Projektion, Orthogonalisieren und Normieren, lineare Unabhängigkeit, Zeilen-, Spalten- und Unterraum-Äquivalenz, Basis bilden, Zeilenraum, Kokern und Projektionsmatrix.",
+  },
+  includes: {
+    forms: {
+      contrib: "lädt eine Bibliothek aus stack/maxima/contrib von STACK.",
+      contribUrl: "dasselbe in der Schreibweise von stack_include.",
+      https: "lädt Maxima-Code von einer beliebigen Adresse.",
+      contribl: "liest die Datei auf dem Moodle-Server (ohne Rückfall auf GitHub); der Editor behandelt das wie contrib://.",
+      castext: "CASText-Block: fügt Text von einer Adresse in den CASText ein; in der Vorschau nicht dargestellt.",
+    },
+    rules: {
+      stringLiteral: "Das Argument muss eine feste Zeichenkette sein, keine Variable und kein Ausdruck.",
+      topLevel: "Nur als eigene Anweisung auf oberster Ebene (keine Zuweisung, nicht in if oder block).",
+      noFlags: "Keine Auswertungsflags.",
+      noNesting: "Eine eingebundene Datei darf selbst nichts einbinden.",
+      master: "STACK lädt die Datei beim Kompilieren der Frage vom Zweig master; spätere Änderungen greifen erst nach dem nächsten Kompilieren.",
+      unevaluated: "Fehlt die Einbindung, bleiben Aufrufe der Bibliotheksfunktionen ohne Fehlermeldung unausgewertet.",
+      editor: "Im Editor lädt nur der Maxima-Server die Bibliotheken; die lokale Vorschau wertet ihre Funktionen nicht aus.",
+    },
+  },
   answerTests: {
     AlgEquiv: { short: "algebraisch äquivalent", description: "Prüft, ob sa und ta algebraisch äquivalent sind (z. B. (x+1)^2 und x^2+2*x+1). Funktioniert für Ausdrücke, Gleichungen, Ungleichungen, Listen, Mengen und Matrizen." },
     AlgEquivNouns: { short: "äquivalent, Nomenformen bleiben", description: "Wie AlgEquiv, aber nicht ausgewertete Operatoren (z. B. 'diff) werden nicht ausgeführt." },

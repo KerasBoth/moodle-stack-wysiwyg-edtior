@@ -10,7 +10,8 @@ import { type Expr, callName } from "../maxima/types.ts";
 import { runAnswerTest } from "./answertests.ts";
 import { type JsxBlock, escapeHtml, findPlaceholders, renderCasText } from "./castext.ts";
 import type { Prt, StackInput, StackQuestion } from "./model.ts";
-import type { CasResult } from "./maximaprogram.ts";
+import { includeLabel, missingLibraries, parseIncludeStatement } from "./includes.ts";
+import { type CasResult, splitStatements } from "./maximaprogram.ts";
 import { msgHtml } from "./msghtml.ts";
 import { LocalizedError, type Msg, asMsg, errorMsg } from "../i18n/index.ts";
 
@@ -184,7 +185,22 @@ export function buildPreview(q: StackQuestion, seed: number, cas?: CasResult | n
   const vars = evaluateQuestionVariables(q.questionvariables, seed, simp);
   const env = vars.env;
   const issues: Issue[] = [];
-  const needsMaxima = localNeedsMaxima(vars, [q.texts.questiontext.text, q.texts.specificfeedback.text, q.texts.generalfeedback.text]);
+  // Eingebundene Bibliotheken (stack_include_contrib …) kann nur der Maxima-Server laden
+  const includes = splitStatements(q.questionvariables).map(parseIncludeStatement).filter((x) => x !== null);
+  const needsMaxima = includes.length > 0 || localNeedsMaxima(vars, [q.texts.questiontext.text, q.texts.specificfeedback.text, q.texts.generalfeedback.text]);
+  if (!cas) {
+    for (const inc of includes) {
+      issues.push(inc.ok
+        ? { severity: "info", area: "questionvariables", message: { key: "lib.include.localOnly", params: { name: includeLabel(inc.target) } } }
+        : { severity: "error", area: "questionvariables", message: inc.error });
+    }
+  }
+  // Ohne Einbindung bleiben Bibliotheksfunktionen in STACK ohne Fehler unausgewertet
+  // auch https-Adressen auf eine Datei gleichen Namens (z. B. aus einem anderen Zweig) zählen
+  const includedFiles = includes.flatMap((inc) => (inc.ok ? [inc.target.url.split("/").pop()!] : []));
+  for (const m of missingLibraries(q.questionvariables, includedFiles)) {
+    issues.push({ severity: "warning", area: "questionvariables", message: { key: "lib.include.missing", params: { fn: m.fn, file: m.file } } });
+  }
   if (cas) {
     // Werte vom Maxima-Server ersetzen die lokal berechneten
     for (const v of cas.variables) {

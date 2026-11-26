@@ -4,7 +4,8 @@
 //   MAXIMA_VERSION=2024012900           (STACK-Version für den Server, optional)
 
 import { LocalizedError, type MessageKey, type Params } from "../i18n/index.ts";
-import { type CasRequest, type CasResult, buildProgram, parseOutput } from "../stack/maximaprogram.ts";
+import { type CasRequest, type CasResult, buildProgram, parseOutput, splitStatements } from "../stack/maximaprogram.ts";
+import { resolveIncludes } from "./includes.ts";
 
 export interface MaximaConfig { url: string; timeout: number; version: string }
 
@@ -45,7 +46,11 @@ async function post(cfg: MaximaConfig, input: string): Promise<string> {
 export async function evaluateOnServer(req: CasRequest): Promise<CasResult> {
   const cfg = maximaConfig();
   if (!cfg) throw new MaximaUnavailable("server.maximaNotConfigured");
-  return parseOutput(await post(cfg, buildProgram(req)), req);
+  // Eingebundene Bibliotheken (stack_include_contrib …) laden und an ihrer Stelle einsetzen
+  const includes = await resolveIncludes(splitStatements(req.questionvariables));
+  const result = parseOutput(await post(cfg, buildProgram(req, includes.code)), req);
+  if (includes.errors.length) result.errors = [...includes.errors, ...result.errors].sort((a, b) => a.statement - b.statement);
+  return result;
 }
 
 /** Erreichbarkeit und Version (goemaxima liefert bei GET „Hostname: …, version: …“). */

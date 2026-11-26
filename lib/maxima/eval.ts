@@ -1312,7 +1312,9 @@ const BUILTINS: Record<string, Builtin> = {
   forget() { return sym("done"); },
   orderless() { return sym("done"); },
   ordergreat() { return sym("done"); },
+  // Bibliotheken lädt nur der Maxima-Server (siehe lib/server/includes.ts); die Vorschau weist darauf hin
   stack_include() { return sym("done"); },
+  stack_include_contrib() { return sym("done"); },
   load() { return sym("done"); },
   kill() { return sym("done"); },
   return(args) { return { k: "call", fn: sym("return"), args }; },

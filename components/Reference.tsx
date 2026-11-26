@@ -6,6 +6,7 @@ import { ANSWER_TESTS, answerTestText } from "@/lib/stack/answertests";
 import {
   CASTEXT_BLOCKS, CATEGORIES, FUNCTION_DOCS, STACK_JXG_DOCS, casTextBlockText, categoryLabel, docText,
 } from "@/lib/stack/docs";
+import { CONTRIB_LIBRARIES } from "@/lib/stack/includes";
 import { useT } from "./I18nProvider";
 import { IconX } from "./icons";
 
@@ -14,7 +15,18 @@ const ALL = "all";
 const TESTS = "tests";
 const CASTEXT = "castext";
 const JSXGRAPH = "jsxgraph";
-const EXTRA = [TESTS, CASTEXT, JSXGRAPH];
+const LIBRARIES = "libraries";
+const EXTRA = [TESTS, CASTEXT, JSXGRAPH, LIBRARIES];
+
+// Formen der Einbindung (Code, in allen Sprachen gleich) und ihre Erläuterung unter reference.includes.forms
+const INCLUDE_FORMS = [
+  { id: "contrib", code: 'stack_include_contrib("rand_matrix.mac");' },
+  { id: "contribUrl", code: 'stack_include("contrib://rand_matrix.mac");' },
+  { id: "https", code: 'stack_include("https://example.org/library.mac");' },
+  { id: "contribl", code: 'stack_include("contribl://rand_matrix.mac");' },
+  { id: "castext", code: '[[include src="https://example.org/text.txt"/]]' },
+] as const;
+const INCLUDE_RULES = ["stringLiteral", "topLevel", "noFlags", "noNesting", "master", "unevaluated", "editor"] as const;
 
 // Code-Teile der CASText-Erläuterung (Platzhalter in reference.casTextHelp)
 const CASTEXT_CODE: Record<string, string> = {
@@ -39,7 +51,8 @@ export default function Reference({ onClose, notify }: { onClose: () => void; no
       : c === TESTS ? t("editor.reference.answerTests")
         : c === CASTEXT ? "CASText"
           : c === JSXGRAPH ? "JSXGraph"
-            : categoryLabel(c as (typeof CATEGORIES)[number], t);
+            : c === LIBRARIES ? t("editor.reference.libraries")
+              : categoryLabel(c as (typeof CATEGORIES)[number], t);
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<string>(ALL);
 
@@ -52,6 +65,11 @@ export default function Reference({ onClose, notify }: { onClose: () => void; no
   const testTexts = useMemo(() => ANSWER_TESTS.map((a) => ({ a, x: answerTestText(a, t) })), [t]);
   const blockTexts = useMemo(() => CASTEXT_BLOCKS.map((b) => casTextBlockText(b, t)), [t]);
   const casTextHelp = t("reference.casTextHelp");
+  const libTexts = useMemo(() => CONTRIB_LIBRARIES.map((l) => ({ l, desc: t(`reference.libraries.${l.id}`) })), [t]);
+  const includeTexts = useMemo(() => ({
+    forms: INCLUDE_FORMS.map((f) => ({ ...f, text: t(`reference.includes.forms.${f.id}`) })),
+    rules: INCLUDE_RULES.map((r) => t(`reference.includes.rules.${r}`)),
+  }), [t]);
 
   const fns = fnTexts.filter(({ f, x }) => (cat === ALL || f.cat === cat) && match(f.name, f.sig, x.desc));
 
@@ -118,6 +136,29 @@ export default function Reference({ onClose, notify }: { onClose: () => void; no
                 <button className="btn small" onClick={() => insert(f.sig)}>{t("editor.reference.insert")}</button>
               </div>
               <p>{x.desc}</p>
+            </div>
+          ))}
+          {(cat === ALL || cat === LIBRARIES) && match("stack_include", "contrib", ...includeTexts.forms.map((f) => f.text), ...includeTexts.rules) && (
+            <div className="ref">
+              <div className="ref-head"><span className="ref-sig">{t("editor.reference.includeForms")}</span></div>
+              <ul>
+                {includeTexts.forms.map((f) => <li key={f.id}><code>{f.code}</code> – {f.text}</li>)}
+              </ul>
+              <h4>{t("editor.reference.includeRules")}</h4>
+              <ul>
+                {includeTexts.rules.map((r, i) => <li key={i}>{r}</li>)}
+              </ul>
+            </div>
+          )}
+          {(cat === ALL || cat === LIBRARIES) && libTexts.filter(({ l, desc }) => match(l.file, desc, ...l.functions)).map(({ l, desc }) => (
+            <div className="ref" key={l.file}>
+              <div className="ref-head">
+                <span className="ref-sig">{l.file}</span>
+                <span className="chip accent">{t("editor.reference.library")}</span>
+                <button className="btn small" onClick={() => insert(`stack_include_contrib("${l.file}");`)}>{t("editor.reference.insert")}</button>
+              </div>
+              <p>{desc}</p>
+              {l.functions.length > 0 && <div className="ret"><b>{t("editor.reference.mainFunctions")}</b> <code>{l.functions.join(", ")}</code></div>}
             </div>
           ))}
         </div>

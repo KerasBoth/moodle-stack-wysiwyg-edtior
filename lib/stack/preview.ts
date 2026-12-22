@@ -4,11 +4,12 @@ import {
   Env, type EvalResult, evaluate, evaluateBlock, evaluateQuestionVariables, makeCtx,
 } from "../maxima/eval.ts";
 import { parseExpression } from "../maxima/parser.ts";
-import { type PrintOptions, defaultPrintOptions, toMaxima, toTex } from "../maxima/print.ts";
+import { type PrintOptions, defaultPrintOptions, texSymbol, toMaxima, toTex } from "../maxima/print.ts";
 import { simplify } from "../maxima/simp.ts";
 import { type Expr, callName } from "../maxima/types.ts";
 import { runAnswerTest } from "./answertests.ts";
 import { type JsxBlock, escapeHtml, findPlaceholders, renderCasText, splitTopLevel } from "./castext.ts";
+import { applyStudentConstants, normalizeStudentText, studentConstants } from "./studentinput.ts";
 import type { Prt, StackInput, StackQuestion } from "./model.ts";
 import { includeLabel, missingLibraries, parseIncludeStatement } from "./includes.ts";
 import { type CasResult, splitStatements } from "./maximaprogram.ts";
@@ -407,7 +408,7 @@ export function answerSource(info: InputInfo, raw: RawAnswer): string | null {
       return s === "" ? null : JSON.stringify(s);
     }
     default: {
-      const s = typeof raw === "string" ? raw.trim() : "";
+      const s = typeof raw === "string" ? normalizeStudentText(raw.trim()) : "";
       if (!s) return null;
       if (info.type === "textarea" || info.type === "equiv") {
         return `[${s.split(/\n+/).map((l) => l.trim()).filter(Boolean).join(",")}]`;
@@ -424,7 +425,12 @@ export function validateInput(build: PreviewBuild, name: string, raw: RawAnswer)
   if (src === null) return { html: "", valid: false, empty: true };
   const f = info.input.fields;
   try {
-    const parsed = parseExpression(src);
+    // Wie STACK: pi, e, i (bzw. j) sind in Antworten Konstanten, nicht Variablen
+    const literal = parseExpression(src);
+    const parsed = TEXT_INPUTS.has(info.type) || info.type === "textarea" || info.type === "equiv" || info.type === "matrix"
+      ? applyStudentConstants(literal, studentConstants(build.print.complexno))
+      : literal;
+    const source = parsed === literal || toMaxima(parsed) === toMaxima(literal) ? src : toMaxima(parsed);
     if (f.forbidfloat === "1" && /\d\.\d|\d\.(?!\d)|\.\d/.test(src) && TEXT_INPUTS.has(info.type)) {
       throw new LocalizedError("lib.preview.floatsForbidden");
     }
@@ -451,11 +457,11 @@ export function validateInput(build: PreviewBuild, name: string, raw: RawAnswer)
     if (!shown && f.showvalidation !== "0") {
       html = `<div class="stack-valid">${msgHtml({ key: "lib.preview.interpreted" })} \\[ ${toTex(value, build.print)} \\]`;
       if (f.showvalidation === "1" && varsUsed.length && TEXT_INPUTS.has(info.type)) {
-        html += `<div class="stack-vars">${msgHtml({ key: "lib.preview.variablesFound" })} \\( \\left[ ${varsUsed.join(" , ")} \\right] \\)</div>`;
+        html += `<div class="stack-vars">${msgHtml({ key: "lib.preview.variablesFound" })} \\( \\left[ ${varsUsed.map((v) => texSymbol(v, build.print)).join(" , ")} \\right] \\)</div>`;
       }
       html += "</div>";
     }
-    return { html, valid: true, value, source: src, empty: false };
+    return { html, valid: true, value, source, empty: false };
   } catch (e) {
     return {
       html: `<div class="stack-invalid">${msgHtml({ key: "lib.preview.invalidAnswer" })} ${msgHtml(errorMsg(e))}<br><code>${escapeHtml(src)}</code></div>`,

@@ -8,7 +8,7 @@ import { type PrintOptions, defaultPrintOptions, toMaxima, toTex } from "../maxi
 import { simplify } from "../maxima/simp.ts";
 import { type Expr, callName } from "../maxima/types.ts";
 import { runAnswerTest } from "./answertests.ts";
-import { type JsxBlock, escapeHtml, findPlaceholders, renderCasText } from "./castext.ts";
+import { type JsxBlock, escapeHtml, findPlaceholders, renderCasText, splitTopLevel } from "./castext.ts";
 import type { Prt, StackInput, StackQuestion } from "./model.ts";
 import { includeLabel, missingLibraries, parseIncludeStatement } from "./includes.ts";
 import { type CasResult, splitStatements } from "./maximaprogram.ts";
@@ -29,6 +29,8 @@ export interface InputInfo {
   /** Auswahloptionen für dropdown/radio/checkbox */
   choices?: { value: Expr; correct: boolean; label: string }[];
   matrixSize?: [number, number];
+  /** Syntaxhinweis im Format der Eingabe (Matrix: Zellen), als Vorbelegung oder als Platzhalter */
+  hint?: { raw: string | string[][]; placeholder: boolean };
   input: StackInput;
 }
 
@@ -128,12 +130,61 @@ function inputInfo(inp: StackInput, env: Env, p: PrintOptions): InputInfo {
   return info;
 }
 
+/** Diese Eingabetypen zeigen in STACK keinen Syntaxhinweis. */
+const NO_HINT = new Set(["dropdown", "radio", "checkbox", "boolean", "singlechar", "geogebra", "parsons"]);
+
+/**
+ * Bereitet den ausgewerteten Syntaxhinweis wie STACK für das Eingabefeld auf: Matrix je Zelle, Listen bei
+ * textarea/equiv zeilenweise, sonst unverändert. Der Hinweis muss kein gültiger Ausdruck sein (z. B. „?“).
+ */
+function syntaxHint(info: InputInfo, text: string, decimals: string): InputInfo["hint"] {
+  if (!text.trim()) return undefined;
+  // Notizen kennen in STACK nur die Vorbelegung
+  const placeholder = info.input.fields.syntaxattribute === "1" && info.type !== "notes";
+  const s = text.trim();
+  if (info.type === "matrix") {
+    const m = /^matrix\s*\(([\s\S]*)\)$/.exec(s);
+    if (!m) return undefined;
+    const given = splitTopLevel(m[1]).map((r) => splitTopLevel(r.trim().replace(/^\[|\]$/g, "")).map((c) => c.trim()));
+    const [rows, cols] = info.matrixSize ?? [2, 2];
+    return {
+      raw: Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => given[i]?.[j] ?? "")),
+      placeholder,
+    };
+  }
+  if (info.type === "textarea" || info.type === "equiv") {
+    if (info.type === "equiv" && s === "firstline") {
+      const first = info.tans?.k === "list" ? info.tans.items[0] : info.tans;
+      return first ? { raw: studentForm(toMaxima(first)), placeholder } : undefined;
+    }
+    const inner = /^\[[\s\S]*\]$/.test(s) ? s.slice(1, -1) : s;
+    const raw = splitTopLevel(inner, decimals === "," ? ";" : ",").map((l) => studentForm(l.trim())).join("\n");
+    return raw.trim() ? { raw, placeholder } : undefined;
+  }
+  return { raw: text, placeholder };
+}
+
+/** Schreibweise für Lernende: pi statt %pi, and statt nounand. */
+function studentForm(s: string): string {
+  return s.replace(/%(?=(?:pi|e|i|phi|gamma)\b)/g, "").replace(/\bnoun(?=(?:and|or|not|eq)\b)/g, "");
+}
+
+/** Antworten, die ohne Zutun in den Feldern stehen (Syntaxhinweis als Wert) – werden wie in Moodle mit abgegeben. */
+export function hintAnswers(build: PreviewBuild): Record<string, RawAnswer> {
+  const out: Record<string, RawAnswer> = {};
+  for (const info of Object.values(build.inputs)) if (info.hint && !info.hint.placeholder) out[info.name] = info.hint.raw;
+  return out;
+}
+
 const NO_SELECTION = msgHtml({ key: "lib.preview.noSelection" });
 
 function inputWidget(info: InputInfo): string {
   const n = escapeHtml(info.name);
   const base = `data-stack-input="${n}" name="${n}"`;
   const id = `id="stackinput_${n}"`;
+  const hint = info.hint;
+  const hintText = typeof hint?.raw === "string" ? hint.raw : "";
+  const hintAttr = (v: string) => (hint && v ? ` ${hint.placeholder ? "placeholder" : "value"}="${escapeHtml(v)}"` : "");
   switch (info.type) {
     case "dropdown": {
       const opts = (info.choices ?? []).map((c, i) => `<option value="${i}">${c.label}</option>`).join("");
@@ -155,20 +206,25 @@ function inputWidget(info: InputInfo): string {
       return `<select class="stack-select" ${id} ${base}><option value="">${NO_SELECTION}</option><option value="true">${msgHtml({ key: "lib.preview.true" })}</option><option value="false">${msgHtml({ key: "lib.preview.false" })}</option></select>`;
     case "textarea":
     case "equiv":
-    case "notes":
-      return `<textarea class="stack-textarea" ${id} ${base} rows="4" cols="${info.boxsize + 10}"></textarea>`;
+    case "notes": {
+      const lines = hintText.split("\n");
+      const rows = Math.max(4, lines.length + 1);
+      const cols = Math.max(info.boxsize + 10, ...lines.map((l) => l.length + 5));
+      // Zeilenumbruch am Anfang: HTML verwirft den ersten nach <textarea>
+      return `<textarea class="stack-textarea" ${id} ${base} rows="${rows}" cols="${cols}"${hint?.placeholder ? hintAttr(hintText) : ""}>${hint && !hint.placeholder ? `\n${escapeHtml(hintText)}` : ""}</textarea>`;
+    }
     case "matrix": {
       const [r, c] = info.matrixSize ?? [2, 2];
       let s = `<table class="stack-matrix" data-stack-matrix="${n}" data-rows="${r}" data-cols="${c}">`;
       for (let i = 0; i < r; i++) {
         s += "<tr>";
-        for (let j = 0; j < c; j++) s += `<td><input type="text" size="${Math.max(3, info.boxsize)}" data-matrix-cell="${n}" data-r="${i}" data-c="${j}"></td>`;
+        for (let j = 0; j < c; j++) s += `<td><input type="text" size="${Math.max(3, info.boxsize)}" data-matrix-cell="${n}" data-r="${i}" data-c="${j}"${hintAttr(Array.isArray(hint?.raw) ? hint.raw[i]?.[j] ?? "" : "")}></td>`;
         s += "</tr>";
       }
       return s + "</table>";
     }
     default:
-      return `<input type="text" class="stack-input" ${id} ${base} size="${info.boxsize}" autocomplete="off" spellcheck="false">`;
+      return `<input type="text" class="stack-input" ${id} ${base} size="${info.boxsize}" autocomplete="off" spellcheck="false"${hintAttr(hintText)}>`;
   }
 }
 
@@ -187,7 +243,7 @@ export function buildPreview(q: StackQuestion, seed: number, cas?: CasResult | n
   const issues: Issue[] = [];
   // Eingebundene Bibliotheken (stack_include_contrib …) kann nur der Maxima-Server laden
   const includes = splitStatements(q.questionvariables).map(parseIncludeStatement).filter((x) => x !== null);
-  const needsMaxima = includes.length > 0 || localNeedsMaxima(vars, [q.texts.questiontext.text, q.texts.specificfeedback.text, q.texts.generalfeedback.text]);
+  const needsMaxima = includes.length > 0 || localNeedsMaxima(vars, [q.texts.questiontext.text, q.texts.specificfeedback.text, q.texts.generalfeedback.text, ...q.inputs.map((i) => i.fields.syntaxhint ?? "")]);
   if (!cas) {
     for (const inc of includes) {
       issues.push(inc.ok
@@ -258,6 +314,14 @@ export function buildPreview(q: StackQuestion, seed: number, cas?: CasResult | n
     for (const e of r.errors) issues.push({ severity: "error", area, message: e });
     return r;
   };
+  // Syntaxhinweise sind CASText als reiner Text und müssen vor den Eingabefeldern im Fragetext feststehen
+  for (const info of Object.values(inputs)) {
+    const src = info.input.fields.syntaxhint ?? "";
+    if (!src.trim() || NO_HINT.has(info.type)) continue;
+    const r = renderCasText(src, env, ctx, { print, placeholder: () => "", cas: casMap, plain: true });
+    for (const e of r.errors) issues.push({ severity: "error", area: "input", name: info.name, message: e });
+    info.hint = syntaxHint(info, r.html, print.decimals);
+  }
   const qt = render(q.texts.questiontext.text, "questiontext", "qt");
   const sf = render(q.texts.specificfeedback.text, "specificfeedback", "sf");
   const gf = render(q.texts.generalfeedback.text, "generalfeedback", "gf");
@@ -551,12 +615,21 @@ export interface QTestOutcome {
     actualScore: number | null;
     actualNote: string;
     passed: boolean;
-    errors: Msg[];
+    /** Warum der Baum die Erwartung verfehlt: Abweichungen und Fehler (leer, wenn bestanden) */
+    reasons: Msg[];
+    /** Durchlaufene Knoten mit ihrem Ergebnis */
+    path: PrtResult["path"];
   }[];
   inputErrors: Msg[];
 }
 
 const PRT_NOT_FOUND: Msg = { key: "lib.preview.prtNotFound" };
+
+/** Punkte ohne überflüssige Nullen („1.0000000“ → „1“); Unlesbares bleibt, wie es eingetragen ist. */
+function scoreText(score: string | number): string {
+  const n = Number(score);
+  return Number.isNaN(n) ? String(score) : String(Number(n.toFixed(7)));
+}
 
 export function runQuestionTests(q: StackQuestion, build: PreviewBuild): QTestOutcome[] {
   return q.qtests.map((t) => {
@@ -574,7 +647,7 @@ export function runQuestionTests(q: StackQuestion, build: PreviewBuild): QTestOu
     const rows = t.expected.map((ex) => {
       const p = q.prts.find((x) => x.name === ex.name);
       if (!p) {
-        return { prt: ex.name, expectedScore: ex.expectedscore, expectedNote: ex.expectedanswernote, actualScore: null, actualNote: "", passed: false, errors: [PRT_NOT_FOUND] };
+        return { prt: ex.name, expectedScore: ex.expectedscore, expectedNote: ex.expectedanswernote, actualScore: null, actualNote: "", passed: false, reasons: [PRT_NOT_FOUND], path: [] };
       }
       const r = evaluatePrt(build, q, p, answers);
       const actualNote = r.status === "notanswered" ? "NULL" : r.notes[r.notes.length - 1] ?? "";
@@ -583,6 +656,17 @@ export function runQuestionTests(q: StackQuestion, build: PreviewBuild): QTestOu
         ? ex.expectedscore === "" || expNote === "NULL"
         : Math.abs(r.score - Number(ex.expectedscore || 0)) < 1e-6;
       const noteOk = !expNote || actualNote === expNote || (expNote === "NULL" && r.status === "notanswered");
+      const reasons: Msg[] = [...r.errors];
+      if (r.status === "notanswered") {
+        if (!scoreOk || !noteOk) {
+          const inputs = usedInputs(p, q).filter((n) => !answers[n]).join(", ");
+          reasons.push({ key: "lib.preview.testNotEvaluated", params: { inputs } });
+        }
+      } else if (r.status !== "error") {
+        // nach einem Abbruch sind Punkte und Notiz nur Folgen des Fehlers
+        if (!scoreOk) reasons.push({ key: "lib.preview.testScore", params: { expected: scoreText(ex.expectedscore), actual: scoreText(r.score) } });
+        if (!noteOk) reasons.push({ key: "lib.preview.testNote", params: { expected: expNote, actual: actualNote || "–" } });
+      }
       return {
         prt: ex.name,
         expectedScore: ex.expectedscore,
@@ -590,7 +674,8 @@ export function runQuestionTests(q: StackQuestion, build: PreviewBuild): QTestOu
         actualScore: r.status === "notanswered" ? null : r.score,
         actualNote,
         passed: scoreOk && noteOk && r.errors.length === 0,
-        errors: r.errors,
+        reasons,
+        path: r.path,
       };
     });
     return { testcase: t.testcase, passed: rows.every((r) => r.passed) && !inputErrors.length, rows, inputErrors };

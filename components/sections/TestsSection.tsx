@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import type { QTest, StackQuestion } from "@/lib/stack/model";
 import { localizeHtml } from "@/lib/stack/msghtml";
-import { buildPreview, runQuestionTests } from "@/lib/stack/preview";
+import { type QTestOutcome, buildPreview, runQuestionTests } from "@/lib/stack/preview";
 import type { SectionProps } from "../App";
 import { MaximaEditor } from "../editors/CodeEditors";
 import { useDialogs } from "../Dialogs";
 import { IconDice, IconFlask, IconPlus, IconTrash, IconX } from "../icons";
 import { SectionHead, Select } from "./BasicSections";
 import { useT } from "../I18nProvider";
+import TestFailures from "../TestFailures";
 import TexText from "../TexText";
 
 function defaultTest(q: StackQuestion, n: number): QTest {
@@ -39,7 +40,7 @@ function stripTags(html: string) {
 export default function TestsSection({ q, update, seed, setSeed }: SectionProps) {
   const t = useT();
   const dialogs = useDialogs();
-  const [runAll, setRunAll] = useState<{ seed: string; passed: number; total: number; failed: string[] }[] | null>(null);
+  const [runAll, setRunAll] = useState<{ seed: string; passed: number; total: number; failed: QTestOutcome[] }[] | null>(null);
 
   const notes = useMemo(() => {
     const m = new Map<string, string>();
@@ -77,10 +78,7 @@ export default function TestsSection({ q, update, seed, setSeed }: SectionProps)
         seed: s,
         passed: out.filter((o) => o.passed).length,
         total: out.length,
-        failed: out.filter((o) => !o.passed).map((o) => t("sections.tests.failedTest", {
-          testcase: o.testcase,
-          rows: o.rows.filter((r) => !r.passed).map((r) => t("sections.tests.failedRow", { prt: r.prt, score: r.actualScore ?? "–", note: r.actualNote })).join(", "),
-        }) + o.inputErrors.map((e) => t(e)).join("; ")),
+        failed: out.filter((o) => !o.passed),
       };
     }));
   };
@@ -142,7 +140,7 @@ export default function TestsSection({ q, update, seed, setSeed }: SectionProps)
               <div className="flow">
                 {runAll.map((r) => (
                   <button key={r.seed} className={`chip ${r.passed === r.total ? "accent" : "err"}`} style={{ cursor: "pointer" }}
-                    title={r.failed.join("\n") || t("sections.tests.allPassedTitle")} onClick={() => setSeed(Number(r.seed))}>
+                    title={t(r.failed.length ? "sections.tests.showInPreview" : "sections.tests.allPassedTitle")} onClick={() => setSeed(Number(r.seed))}>
                     {r.seed}: {r.passed}/{r.total}
                   </button>
                 ))}
@@ -150,6 +148,17 @@ export default function TestsSection({ q, update, seed, setSeed }: SectionProps)
               <div style={{ fontSize: 12.5, color: "var(--ink-3)" }}>
                 {t(runAll.every((r) => r.passed === r.total) ? "sections.tests.allPassed" : "sections.tests.clickFailed")}
               </div>
+              {runAll.filter((r) => r.failed.length).map((r, i) => (
+                <details key={r.seed} className="test-variant" open={i === 0}>
+                  <summary>{t("sections.tests.seed")} <span className="mono">{r.seed}</span> <span className="fail">{r.passed}/{r.total}</span></summary>
+                  {r.failed.map((o, k) => (
+                    <div key={k} className="test-row">
+                      <div className="th">{t("preview.test", { n: o.testcase })} <span className="fail">{t("preview.failed")}</span></div>
+                      <TestFailures outcome={o} />
+                    </div>
+                  ))}
+                </details>
+              ))}
             </div>
           )}
           {q.qtests.length === 0 && <div className="empty">{t("sections.tests.noTests")}</div>}

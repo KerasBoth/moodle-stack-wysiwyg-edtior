@@ -24,6 +24,8 @@ export interface CasTextOptions {
   idPrefix?: string;
   /** Vom Maxima-Server berechnete {@…@}/{#…#}-Inhalte (Quelltext → Wert/LaTeX). */
   cas?: Map<string, { value: string; tex: string }>;
+  /** Reiner Text statt HTML (Syntaxhinweis): {#…#} unmaskiert, Zeichenketten in {@…@} ohne \text{…} */
+  plain?: boolean;
 }
 
 export interface CasTextResult {
@@ -117,7 +119,7 @@ export function parseCasText(src: string): { nodes: Node[]; errors: Msg[] } {
 // ---- Rendering --------------------------------------------------------------------
 
 /** Trennt "expr, simp=false" an Kommas auf oberster Ebene. */
-function splitTopLevel(s: string): string[] {
+export function splitTopLevel(s: string, delim = ","): string[] {
   const parts: string[] = [];
   let depth = 0, cur = "", inStr = false;
   for (let i = 0; i < s.length; i++) {
@@ -131,7 +133,7 @@ function splitTopLevel(s: string): string[] {
     if (c === '"') inStr = true;
     if ("([{".includes(c)) depth++;
     if (")]}".includes(c)) depth--;
-    if (c === "," && depth === 0) { parts.push(cur); cur = ""; continue; }
+    if (c === delim && depth === 0) { parts.push(cur); cur = ""; continue; }
     cur += c;
   }
   parts.push(cur);
@@ -204,8 +206,14 @@ class Renderer {
       out += before;
       pos = m.index + m[0].length;
       // Ergebnis des Maxima-Servers verwenden (nur außerhalb von foreach/define mit lokalen Variablen)
+      const plain = this.opts.plain;
       const server = env === this.env ? this.opts.cas?.get((m[1] ?? m[2]).trim()) : undefined;
       if (server && (m[1] === undefined || server.tex)) {
+        if (plain) {
+          const str = m[1] !== undefined && /^".*"$/s.test(server.value);
+          out += str ? server.value.slice(1, -1).replace(/\\(["\\])/g, "$1") : m[1] !== undefined ? `\\(${server.tex}\\)` : server.value;
+          continue;
+        }
         if (m[1] !== undefined) out += this.mathDepth > 0 ? `{${server.tex}}` : `\\(${server.tex}\\)`;
         else out += escapeHtml(/^".*"$/s.test(server.value) ? server.value.slice(1, -1) : server.value);
         continue;
@@ -213,14 +221,17 @@ class Renderer {
       try {
         if (m[1] !== undefined) {
           const v = this.evalExpr(m[1], env);
+          if (plain && v.k === "str") { out += v.v; continue; }
           const tex = toTex(v, this.opts.print);
           out += this.mathDepth > 0 ? `{${tex}}` : `\\(${tex}\\)`;
         } else {
           const v = this.evalExpr(m[2], env);
+          if (plain) { out += toMaxima(v); continue; }
           out += escapeHtml(v.k === "str" ? v.v : toMaxima(v));
         }
       } catch (e) {
-        out += this.errorSpan(at(m[0], e));
+        const span = this.errorSpan(at(m[0], e));
+        if (!plain) out += span;
       }
     }
     const rest = text.slice(pos);

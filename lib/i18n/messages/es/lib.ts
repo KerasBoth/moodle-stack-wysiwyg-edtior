@@ -118,6 +118,9 @@ export default {
     endlessLoop: "Bucle infinito en el nodo {node}",
     node: "Nodo {node}: {error}",
     prtNotFound: "El PRT no existe",
+    testScore: "Puntuación: se esperaba {expected}, se obtuvo {actual}",
+    testNote: "Nota de respuesta: se esperaba {expected}, se obtuvo {actual}",
+    testNotEvaluated: "No evaluado: falta un valor de prueba válido para {inputs}",
   },
   answertest: {
     numericRequired: "GT/GTE: se requieren valores numéricos",

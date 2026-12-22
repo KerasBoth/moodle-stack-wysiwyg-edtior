@@ -7,9 +7,10 @@ import { buildFrameDocument, frameTexts } from "@/lib/stack/frame";
 import type { StackQuestion } from "@/lib/stack/model";
 import { localizeHtml } from "@/lib/stack/msghtml";
 import {
-  type PreviewBuild, type RawAnswer, evaluateAllPrts, issueWhere, runQuestionTests, teacherAnswers, validateInput,
+  type PreviewBuild, type RawAnswer, evaluateAllPrts, hintAnswers, issueWhere, runQuestionTests, teacherAnswers, validateInput,
 } from "@/lib/stack/preview";
 import type { CasMode, CasStatus, Updater } from "./App";
+import TestFailures from "./TestFailures";
 import { useLocale, useT } from "./I18nProvider";
 import { IconCheck, IconDice, IconEye, IconPlus, IconWand } from "./icons";
 
@@ -62,7 +63,13 @@ export default function Preview({ q, build, seed, setSeed, update, onNavigate, c
   const runCheck = useCallback(() => {
     const b = buildRef.current, qq = qRef.current;
     if (!b) return;
-    const { prts } = evaluateAllPrts(b, qq, answers.current);
+    // Unberührte Vorbelegungen (Syntaxhinweis als Wert) werden wie in Moodle mit abgegeben
+    const hints = hintAnswers(b);
+    const given = { ...hints, ...answers.current };
+    for (const [name, raw] of Object.entries(hints)) {
+      if (!(name in answers.current)) fragment(`[data-validation="${name}"]`, validateInput(b, name, raw).html);
+    }
+    const { prts } = evaluateAllPrts(b, qq, given);
     // Zahlen im Vorschau-Rahmen einheitlich im Format der Sprache (0,50 bzw. 0.50)
     const num2 = (x: number) => x.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     let total = 0, max = 0;
@@ -88,7 +95,7 @@ export default function Preview({ q, build, seed, setSeed, update, onNavigate, c
     fragment("#stack-specific", qq.texts.specificfeedback.text.trim() ? `<h4>${escapeHtml(t("preview.frame.specificFeedback"))}</h4>${b.specificFeedbackHtml}` : "");
     // Feedback-Platzhalter im spezifischen Feedback erneut befüllen
     if (qq.texts.specificfeedback.text.includes("[[feedback:")) window.setTimeout(() => {
-      const again = evaluateAllPrts(b, qq, answers.current);
+      const again = evaluateAllPrts(b, qq, given);
       for (const r of again.prts) if (r.status === "evaluated") fragment(`#stack-specific [data-feedback="${r.name}"]`, r.html);
     }, 0);
   }, [fragment, t, locale]);
@@ -134,6 +141,9 @@ export default function Preview({ q, build, seed, setSeed, update, onNavigate, c
   const renderNow = useCallback((isChecked: boolean) => {
     const b = buildRef.current, qq = qRef.current;
     if (!b || !ready) return;
+    // Leere Felder zeigen beim Neuaufbau wieder ihren Syntaxhinweis (wie in Moodle)
+    answers.current = Object.fromEntries(Object.entries(answers.current).filter(([name, raw]) =>
+      !b.inputs[name]?.hint || [raw].flat(2).some((v) => v.trim())));
     const grade = qq.scalars.defaultgrade || "1";
     const gradeText = Number.isFinite(Number(grade)) ? Number(grade).toLocaleString(locale) : grade;
     const penaltyText = (Number(qq.scalars.penalty || 0) * 100).toLocaleString(locale, { maximumFractionDigits: 0 });
@@ -292,7 +302,6 @@ export default function Preview({ q, build, seed, setSeed, update, onNavigate, c
                 <div className="th">
                   {t("preview.test", { n: tc.testcase })} <span className={tc.passed ? "pass" : "fail"}>{tc.passed ? t("preview.passed") : t("preview.failed")}</span>
                 </div>
-                {tc.inputErrors.map((e, i) => <div key={i} className="issue error" style={{ margin: 6 }}>{t(e)}</div>)}
                 <table>
                   <thead><tr>
                     <th>{t("preview.testTable.prt")}</th><th>{t("preview.testTable.expectedScore")}</th><th>{t("preview.testTable.actualScore")}</th>
@@ -300,7 +309,7 @@ export default function Preview({ q, build, seed, setSeed, update, onNavigate, c
                   </tr></thead>
                   <tbody>
                     {tc.rows.map((r) => (
-                      <tr key={r.prt} title={r.errors.map((e) => t(e)).join("\n")}>
+                      <tr key={r.prt}>
                         <td className="mono">{r.prt}</td>
                         <td>{r.expectedScore || "–"}</td>
                         <td>{r.actualScore === null ? "–" : r.actualScore.toFixed(2)}</td>
@@ -311,6 +320,7 @@ export default function Preview({ q, build, seed, setSeed, update, onNavigate, c
                     ))}
                   </tbody>
                 </table>
+                <TestFailures outcome={tc} />
               </div>
             ))}
           </div>

@@ -118,6 +118,9 @@ export default {
     endlessLoop: "Infinite loop at node {node}",
     node: "Node {node}: {error}",
     prtNotFound: "PRT does not exist",
+    testScore: "Mark: expected {expected}, got {actual}",
+    testNote: "Answer note: expected {expected}, got {actual}",
+    testNotEvaluated: "Not evaluated – no valid test value for: {inputs}",
   },
   answertest: {
     numericRequired: "GT/GTE: numeric values required",

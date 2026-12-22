@@ -308,7 +308,7 @@ export default function StackEditorApp({ user, initialFileId, startNew, initialC
         seed,
         simp: q.scalars.questionsimplify !== "0",
         names: local.vars.variables.map((v) => v.name),
-        expressions: [...new Set([q.texts.questiontext.text, q.texts.specificfeedback.text, q.texts.generalfeedback.text, q.texts.questionnote.text].flatMap(casExpressions))],
+        expressions: [...new Set([q.texts.questiontext.text, q.texts.specificfeedback.text, q.texts.generalfeedback.text, q.texts.questionnote.text, ...q.inputs.map((i) => i.fields.syntaxhint ?? "")].flatMap(casExpressions))],
       };
       const key = JSON.stringify(request);
       const cached = casCache.current.get(key);

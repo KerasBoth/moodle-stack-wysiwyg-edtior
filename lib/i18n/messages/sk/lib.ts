@@ -118,6 +118,9 @@ export default {
     endlessLoop: "Nekonečný cyklus v uzle {node}",
     node: "Uzol {node}: {error}",
     prtNotFound: "PRT neexistuje",
+    testScore: "Body: očakávané {expected}, skutočné {actual}",
+    testNote: "Poznámka k odpovedi: očakávaná {expected}, skutočná {actual}",
+    testNotEvaluated: "Nevyhodnotené – chýba platná testovacia hodnota pre: {inputs}",
   },
   answertest: {
     numericRequired: "GT/GTE: vyžadujú sa číselné hodnoty",

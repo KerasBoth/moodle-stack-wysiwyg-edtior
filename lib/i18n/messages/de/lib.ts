@@ -121,6 +121,9 @@ export default {
     endlessLoop: "Endlosschleife bei Knoten {node}",
     node: "Knoten {node}: {error}",
     prtNotFound: "PRT existiert nicht",
+    testScore: "Punkte: erwartet {expected}, erhalten {actual}",
+    testNote: "Antwortnotiz: erwartet {expected}, erhalten {actual}",
+    testNotEvaluated: "Nicht ausgewertet – kein gültiger Testwert für: {inputs}",
   },
   answertest: {
     numericRequired: "GT/GTE: numerische Werte erforderlich",

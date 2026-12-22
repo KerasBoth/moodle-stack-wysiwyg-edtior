@@ -119,6 +119,9 @@ export default {
     endlessLoop: "Boucle infinie au nœud {node}",
     node: "Nœud {node} : {error}",
     prtNotFound: "Le PRT n'existe pas",
+    testScore: "Note : attendu {expected}, obtenu {actual}",
+    testNote: "Note de réponse : attendu {expected}, obtenu {actual}",
+    testNotEvaluated: "Non évalué – aucune valeur de test valide pour : {inputs}",
   },
   answertest: {
     numericRequired: "GT/GTE : valeurs numériques requises",

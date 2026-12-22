@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toMaxima } from "@/lib/maxima/print";
 import { type StackQuestion, defaultInput, defaultPrt } from "@/lib/stack/model";
+import { createsCycle, dropFromLinks, readInputLinks, renameInLinks, writeInputLinks } from "@/lib/stack/inputlinks";
 import type { SectionProps } from "../App";
 import { MaximaEditor } from "../editors/CodeEditors";
 import { IconDown, IconPlus, IconTrash, IconUp, IconX } from "../icons";
@@ -18,10 +19,15 @@ export const INPUT_TYPES: [string, MessageKey, MessageKey][] = ([
   "boolean", "singlechar", "string", "textarea", "equiv", "notes", "geogebra", "parsons",
 ] as const).map((type) => [type, `sections.inputs.types.${type}.label`, `sections.inputs.types.${type}.desc`]);
 
+/** Eingabetypen mit einem einzelnen Textfeld – nur zwischen ihnen lässt sich ein Wert übernehmen. */
+const COPYABLE = new Set(["algebraic", "numerical", "units", "singlechar", "string", "textarea", "equiv", "notes"]);
+
 /** Benennt eine Eingabe um und passt alle Verweise an. */
 function renameInput(q: StackQuestion, from: string, to: string) {
   const re = new RegExp(`(?<![A-Za-z0-9_%])${from}(?![A-Za-z0-9_%])`, "g");
   const ph = new RegExp(`\\[\\[(input|validation):${from}\\]\\]`, "g");
+  const links = readInputLinks(q.texts.questiontext.text);
+  if (Object.keys(links).length) q.texts.questiontext.text = writeInputLinks(q.texts.questiontext.text, renameInLinks(links, from, to));
   for (const k of ["questiontext", "specificfeedback", "generalfeedback"] as const) {
     q.texts[k].text = q.texts[k].text.replace(ph, `[[$1:${to}]]`).replace(new RegExp(`input-ref-${from}=`, "g"), `input-ref-${to}=`);
   }
@@ -71,6 +77,12 @@ export default function InputsSection({ q, update, build }: SectionProps) {
   };
   const names = q.inputs.map((i) => i.fields.name);
   const [open, setOpen] = useTabSelection(names);
+  const links = readInputLinks(q.texts.questiontext.text);
+  const setLink = (target: string, source: string) => update((x) => {
+    const next = { ...readInputLinks(x.texts.questiontext.text) };
+    if (source) next[target] = source; else delete next[target];
+    x.texts.questiontext.text = writeInputLinks(x.texts.questiontext.text, next);
+  });
 
   const add = (withPrt: boolean) => {
     const name = nextName("ans", names);
@@ -138,7 +150,12 @@ export default function InputsSection({ q, update, build }: SectionProps) {
                 <button className="btn small ghost" disabled={idx === q.inputs.length - 1} title={t("sections.moveDown")} onClick={() => update((x) => { const [it] = x.inputs.splice(idx, 1); x.inputs.splice(idx + 1, 0, it); })}><IconDown /></button>
                 <button className="btn small danger" title={t("sections.inputs.delete")} onClick={async () => {
                   const ok = await dialogs.confirm({ title: t("sections.inputs.deleteTitle"), message: t("sections.inputs.deleteMessage", { name: f.name }), confirmLabel: t("common.delete"), danger: true });
-                  if (ok) update((x) => { const i = x.inputs.findIndex((it) => it.fields.name === f.name); if (i >= 0) x.inputs.splice(i, 1); });
+                  if (ok) update((x) => {
+                    const i = x.inputs.findIndex((it) => it.fields.name === f.name);
+                    if (i >= 0) x.inputs.splice(i, 1);
+                    const l = readInputLinks(x.texts.questiontext.text);
+                    if (Object.keys(l).length) x.texts.questiontext.text = writeInputLinks(x.texts.questiontext.text, dropFromLinks(l, f.name));
+                  });
                 }}><IconTrash /></button>
               </div>
             </div>
@@ -185,6 +202,18 @@ export default function InputsSection({ q, update, build }: SectionProps) {
                 {flag("mustverify", t("sections.inputs.mustVerify"))}
                 {flag("strictsyntax", t("sections.inputs.strictSyntax"))}
               </div>
+              {COPYABLE.has(f.type) && q.inputs.some((o) => o.fields.name !== f.name && COPYABLE.has(o.fields.type)) && (
+                <Field label={t("sections.inputs.copyFrom")} hint={t("sections.inputs.copyFromHint")}>
+                  <select className="sel" style={{ maxWidth: 260 }} value={links[f.name] ?? ""} onChange={(e) => setLink(f.name, e.target.value)}>
+                    <option value="">{t("sections.inputs.copyFromNone")}</option>
+                    {q.inputs.filter((o) => o.fields.name !== f.name && COPYABLE.has(o.fields.type)).map((o) => {
+                      const cycle = createsCycle(links, f.name, o.fields.name);
+                      return <option key={o.fields.name} value={o.fields.name} disabled={cycle}>{o.fields.name}{cycle ? ` – ${t("sections.inputs.copyFromCycle")}` : ""}</option>;
+                    })}
+                  </select>
+                  {links[f.name] && <div className="hint" style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 3 }}>{t("sections.inputs.copyFromMoodle")}</div>}
+                </Field>
+              )}
               <Field label={t("sections.inputs.extraOptions")} hint={t("sections.inputs.extraOptionsHint")}>
                 <input className="inp mono" value={f.options} onChange={(e) => set("options", e.target.value)} />
               </Field>

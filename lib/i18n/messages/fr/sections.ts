@@ -171,6 +171,11 @@ export default {
     strictSyntax: "Syntaxe stricte",
     extraOptions: "Options supplémentaires",
     extraOptionsHint: "p. ex. hideanswer, allowempty, nounits, floatnum",
+    copyFrom: "Reprendre la valeur de",
+    copyFromHint: "grisé jusqu’au clic",
+    copyFromMoodle: "Dans Moodle, la valeur est reprise, mais le champ n’est pas grisé – STACK-JS ne peut pas styliser les champs de la question.",
+    copyFromNone: "pas de reprise",
+    copyFromCycle: "impossible (boucle)",
     types: {
       algebraic: { label: "Saisie algébrique", desc: "Par défaut pour expressions, équations, inéquations, listes…" },
       numerical: { label: "Numérique", desc: "Nombres uniquement ; avec des options comme floatnum, rationalnum" },

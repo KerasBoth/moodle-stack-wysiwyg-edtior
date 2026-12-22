@@ -170,6 +170,11 @@ export default {
     strictSyntax: "Sintassi rigorosa",
     extraOptions: "Opzioni aggiuntive",
     extraOptionsHint: "ad es. hideanswer, allowempty, nounits, floatnum",
+    copyFrom: "Riprendi il valore da",
+    copyFromHint: "in grigio finché non si clicca",
+    copyFromMoodle: "In Moodle il valore viene ripreso, ma il campo non diventa grigio: STACK-JS non può dare stile ai campi della domanda.",
+    copyFromNone: "nessuna ripresa",
+    copyFromCycle: "non possibile (ciclo)",
     types: {
       algebraic: { label: "Inserimento algebrico", desc: "Predefinito per espressioni, equazioni, disequazioni, elenchi…" },
       numerical: { label: "Numerico", desc: "Solo numeri; con opzioni come floatnum, rationalnum" },

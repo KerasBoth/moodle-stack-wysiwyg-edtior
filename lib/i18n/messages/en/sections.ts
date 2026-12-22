@@ -170,6 +170,11 @@ export default {
     strictSyntax: "Strict syntax",
     extraOptions: "Extra options",
     extraOptionsHint: "e.g. hideanswer, allowempty, nounits, floatnum",
+    copyFrom: "Copy value from",
+    copyFromHint: "greyed out until clicked",
+    copyFromMoodle: "In Moodle the value is copied, but the field is not greyed out – STACK-JS cannot style the question's fields.",
+    copyFromNone: "no copying",
+    copyFromCycle: "not possible (cycle)",
     types: {
       algebraic: { label: "Algebraic input", desc: "Default for expressions, equations, inequalities, lists…" },
       numerical: { label: "Numerical", desc: "Numbers only; with options such as floatnum, rationalnum" },

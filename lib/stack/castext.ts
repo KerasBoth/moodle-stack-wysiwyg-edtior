@@ -14,6 +14,8 @@ export interface JsxBlock {
   inputRefs: Record<string, string>;
   width: string;
   height: string;
+  /** „js“: [[javascript]]-Block (unsichtbar, mit STACK-JS) statt einer JSXGraph-Tafel */
+  kind?: "jsx" | "js";
 }
 
 export interface CasTextOptions {
@@ -319,10 +321,19 @@ class Renderer {
         this.jsx.push({ id, code: this.substituteRaw(n.raw ?? "", env), inputRefs, width, height });
         return `<div id="${id}" class="jxgbox stack-jsxgraph" style="width:${escapeHtml(width)};height:${escapeHtml(height)}"></div>`;
       }
+      case "javascript": {
+        const id = `${this.opts.idPrefix ?? "stack"}-js-${this.jsxCounter++}`;
+        const inputRefs: Record<string, string> = {};
+        for (const [k, v] of Object.entries(a)) {
+          const mm = /^input-ref-(\w+)$/.exec(k);
+          if (mm) inputRefs[v] = mm[1];
+        }
+        this.jsx.push({ id, code: this.substituteRaw(n.raw ?? "", env), inputRefs, width: "0", height: "0", kind: "js" });
+        return "";
+      }
       case "geogebra":
       case "parsons":
       case "textdownload":
-      case "javascript":
         return `<div class="stack-unsupported">${msgHtml({ key: "lib.castext.unsupported", params: { name: n.name } })}</div>`;
       default:
         // Formatierungsblöcke (markdown, htmlformat, moodleformat, demarkdown …): Inhalt durchreichen

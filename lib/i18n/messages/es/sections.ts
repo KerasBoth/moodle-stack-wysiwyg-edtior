@@ -170,6 +170,11 @@ export default {
     strictSyntax: "Sintaxis estricta",
     extraOptions: "Opciones adicionales",
     extraOptionsHint: "p. ej. hideanswer, allowempty, nounits, floatnum",
+    copyFrom: "Copiar valor de",
+    copyFromHint: "en gris hasta hacer clic",
+    copyFromMoodle: "En Moodle se copia el valor, pero el campo no se muestra en gris: STACK-JS no puede dar estilo a los campos de la pregunta.",
+    copyFromNone: "sin copia",
+    copyFromCycle: "no es posible (ciclo)",
     types: {
       algebraic: { label: "Entrada algebraica", desc: "Por defecto para expresiones, ecuaciones, inecuaciones, listas…" },
       numerical: { label: "Numérico", desc: "Solo números; con opciones como floatnum, rationalnum" },

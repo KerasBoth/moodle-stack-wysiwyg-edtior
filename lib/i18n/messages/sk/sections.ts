@@ -172,6 +172,11 @@ export default {
     strictSyntax: "Prísna syntax",
     extraOptions: "Ďalšie možnosti",
     extraOptionsHint: "napr. hideanswer, allowempty, nounits, floatnum",
+    copyFrom: "Prevziať hodnotu z",
+    copyFromHint: "sivé, kým doň nekliknete",
+    copyFromMoodle: "V Moodle sa hodnota prevezme, pole však nebude sivé – STACK-JS nevie štýlovať polia úlohy.",
+    copyFromNone: "bez prevzatia",
+    copyFromCycle: "nie je možné (cyklus)",
     types: {
       algebraic: { label: "Algebraický vstup", desc: "Predvolený pre výrazy, rovnice, nerovnice, zoznamy…" },
       numerical: { label: "Číselný", desc: "Iba čísla; s možnosťami ako floatnum, rationalnum" },

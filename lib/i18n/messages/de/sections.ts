@@ -171,6 +171,11 @@ export default {
     strictSyntax: "Strikte Syntax",
     extraOptions: "Zusatzoptionen",
     extraOptionsHint: "z. B. hideanswer, allowempty, nounits, floatnum",
+    copyFrom: "Wert übernehmen von",
+    copyFromHint: "ausgegraut, bis man hineinklickt",
+    copyFromMoodle: "In Moodle wird der Wert übernommen, das Feld aber nicht ausgegraut – STACK-JS kann die Felder der Aufgabe nicht einfärben.",
+    copyFromNone: "keine Übernahme",
+    copyFromCycle: "nicht möglich (Kreis)",
     types: {
       algebraic: { label: "Algebraische Eingabe", desc: "Standard für Terme, Gleichungen, Ungleichungen, Listen …" },
       numerical: { label: "Numerisch", desc: "Nur Zahlen; mit Optionen wie floatnum, rationalnum" },

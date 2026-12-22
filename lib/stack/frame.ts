@@ -53,6 +53,7 @@ body { font: 15px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica 
 .stack-error { color: #b00020; background: #fde8eb; border-radius: 3px; padding: 0 4px; font-size: 13px; font-family: ui-monospace, Consolas, monospace; }
 .stack-unsupported, .stack-todo { border: 1px dashed #b5a46a; background: #fffbea; padding: 8px; border-radius: 4px; font-size: 13px; color: #6b5a1e; }
 .stack-hint summary { cursor: pointer; color: #0f6cbf; }
+.stack-linked { background: #eef0f2; color: #6a737d; border-style: dashed; cursor: pointer; }
 .stack-jsxgraph { max-width: 100%; margin: 8px 0; border: 1px solid #dee2e6; border-radius: 4px; }
 .section { margin-top: 14px; }
 .section h4 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #5c6670; }
@@ -177,14 +178,47 @@ const FRAME_SCRIPT = String.raw`
   };
   window.stack_jxg = stack_jxg;
 
+  // ---- STACK-JS fuer [[javascript]] (vereinfachte Nachbildung) ----
+  // Moodle: eigenes iframe mit Spiegel-Eingaben; hier: die echten Felder
+  function inputId(name) {
+    var el = document.querySelector('[data-stack-input="' + name + '"]');
+    return el && el.id ? el.id : "stackinput_" + name;
+  }
+  var stack_js = {
+    request_access_to_input: function (name) { return Promise.resolve(inputId(name)); },
+    toggle_visibility: function (id, show) { var e = document.getElementById(id); if (e) e.style.display = show ? "" : "none"; },
+    switch_content: function (id, html) { var e = document.getElementById(id); if (e) e.innerHTML = html; },
+    get_content: function (id) { var e = document.getElementById(id); return e ? Promise.resolve(e.innerHTML) : Promise.reject(new Error(id)); },
+    clear_input: function (name) { var e = document.getElementById(inputId(name)); if (e) { e.value = ""; fire(e); } },
+    get_input_metadata: function () { return Promise.resolve({}); },
+    register_validation_state_listener: function () {},
+    register_external_button_listener: function () {},
+    resize_containing_frame: function () {},
+    display_error: function (m) { console.warn(m); },
+    has_submit_button: function () { return Promise.resolve(null); },
+    enable_submit_button: function () {},
+    relabel_submit_button: function () {},
+  };
+
   function runJsx(blocks) {
     boards.forEach(function (b) { try { JXG.JSXGraph.freeBoard(b); } catch (e) {} });
     boards = [];
     if (!blocks.length) return;
-    if (!window.JXG) { blocks.forEach(function (b) { var d = document.getElementById(b.id); if (d) d.innerHTML = '<div class="stack-error">' + esc(texts.jsxLoadFailed) + '</div>'; }); return; }
+    if (!window.JXG) { blocks.forEach(function (b) { if (b.kind === "js") return; var d = document.getElementById(b.id); if (d) d.innerHTML = '<div class="stack-error">' + esc(texts.jsxLoadFailed) + '</div>'; }); return; }
     var origInit = JXG.JSXGraph.initBoard;
     JXG.JSXGraph.initBoard = function () { var b = origInit.apply(this, arguments); boards.push(b); return b; };
     blocks.forEach(function (b) {
+      if (b.kind === "js") {
+        var jsNames = Object.keys(b.inputRefs);
+        try {
+          var jsFn = new Function(["stack_js"].concat(jsNames).join(","), b.code);
+          jsFn.apply(window, [stack_js].concat(jsNames.map(function (r) { return inputId(b.inputRefs[r]); })));
+        } catch (e) {
+          console.warn("[[javascript]]:", e);
+          send({ type: "jsxerror", message: String(e && e.message || e) });
+        }
+        return;
+      }
       var refNames = Object.keys(b.inputRefs);
       var refIds = refNames.map(function (r) { return "stackinput_" + b.inputRefs[r]; });
       try {

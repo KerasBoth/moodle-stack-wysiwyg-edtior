@@ -10,7 +10,7 @@ import pg from "pg";
 import Database from "better-sqlite3";
 import { type Db, POSTGRES_MIGRATIONS, SQLITE_MIGRATIONS, openPostgresDb, openSqliteDb } from "../lib/server/db.ts";
 import {
-  StoreError, type ShareRole, countUsers, createCategory, createFile, createUser, dashboard, deleteCategory, deleteFile, deleteUser, exportFiles,
+  StoreError, type ShareRole, copyFile, countUsers, createCategory, createFile, createUser, dashboard, deleteCategory, deleteFile, deleteUser, exportFiles,
   getFile, listCategories, listFiles, listPeople, listShares, listUsers, login, logout, removeShare, renameCategory, setShare, setUserNames, setUserSettings,
   updateFile, userForToken,
 } from "../lib/server/store.ts";
@@ -104,6 +104,25 @@ for (const driver of DRIVERS) {
       assert.notEqual(both[0].name, both[1].name);
       // ohne autoRename bleibt es bei 409
       await assert.rejects(createFile(db, { name: "kurve.xml", content: sample }, u.id), status(409));
+    });
+
+    test("copyFile duplicates own and shared files into the user's own area", async () => {
+      const db = await open();
+      const u = await createUser(db, "anna", "geheim123", false);
+      const other = await createUser(db, "bob", "geheim123", false);
+      const cat = await createCategory(db, "Analysis", u.id);
+      const src = await createFile(db, { name: "kurve.xml", content: sample, categoryId: cat.id }, u.id);
+      const a = await copyFile(db, u.id, src.id);
+      assert.deepEqual([a.name, a.categoryId, a.role, a.questions], ["kurve-2.xml", cat.id, "owner", src.questions]);
+      assert.notEqual(a.id, src.id);
+      assert.equal((await getFile(db, u.id, a.id)).content, sample);
+      assert.equal((await copyFile(db, u.id, src.id)).name, "kurve-3.xml");
+      // fremde Datei: ohne Freigabe nicht sichtbar, mit Leserecht als eigene Datei ohne Kategorie kopierbar
+      await assert.rejects(copyFile(db, other.id, src.id), status(404));
+      await setShare(db, u.id, src.id, other.id, "read");
+      const b = await copyFile(db, other.id, src.id);
+      assert.deepEqual([b.name, b.categoryId, b.role], ["kurve.xml", null, "owner"]);
+      await assert.rejects(getFile(db, u.id, b.id), status(404));
     });
 
     test("user names and people directory", async () => {

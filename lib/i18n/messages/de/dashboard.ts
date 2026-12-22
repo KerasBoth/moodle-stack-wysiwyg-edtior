@@ -31,6 +31,8 @@ export default {
   moreQuestions: "+{count} weitere",
   categoryCreated: "Kategorie „{name}“ angelegt",
   categoryDeleted: "Kategorie gelöscht",
+  copyFile: "Kopie der Datei anlegen",
+  fileCopied: "Kopie {name} angelegt",
   fileDeleted: "{name} gelöscht",
   uploaded: "{name} hochgeladen",
   overwritten: "{name} überschrieben",

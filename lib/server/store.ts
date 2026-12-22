@@ -401,6 +401,18 @@ export async function createFile(
 }
 
 /**
+ * Kopiert eine sichtbare Datei mit allen Aufgaben in den Bereich des Benutzers; ein belegter Name wird nummeriert.
+ * Eigene Dateien behalten ihre Kategorie, Kopien geteilter Dateien haben keine (die Kategorie gehört dem Besitzer).
+ * Freigaben und ältere Versionen werden nicht übernommen.
+ */
+export async function copyFile(db: Db, userId: number, id: number): Promise<FileInfo> {
+  const src = await getFile(db, userId, id);
+  return createFile(db, {
+    name: src.name, content: src.content, categoryId: src.role === "owner" ? src.categoryId : null, autoRename: true,
+  }, userId);
+}
+
+/**
  * Ändert Inhalt, Name und/oder Kategorie. `baseUpdatedAt` erkennt parallele Änderungen
  * anderer Benutzer (409, sofern nicht `force`). Besitzer ändern alles, Bearbeiter nur den Inhalt, Leser nichts.
  */

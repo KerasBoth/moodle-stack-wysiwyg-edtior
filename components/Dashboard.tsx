@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardData, FileInfo, User } from "@/lib/server/store";
 import { api, ApiError, relTime } from "@/lib/client/api";
-import { IconClock, IconFile, IconPencil, IconPlus, IconSearch, IconShare, IconTag, IconTrash, IconUpload, IconX } from "./icons";
+import { IconClock, IconCopy, IconFile, IconPencil, IconPlus, IconSearch, IconShare, IconTag, IconTrash, IconUpload, IconX } from "./icons";
 import { personName } from "@/lib/people";
 import { UNNAMED_QUESTION } from "@/lib/filename";
 import { useDialogs } from "./Dialogs";
@@ -109,6 +109,22 @@ export default function Dashboard({ user }: { user: User }) {
     run(() => api(`/api/files/${f.id}`, { method: "DELETE" }), t("dashboard.fileDeleted", { name: f.name }));
     setResults((r) => r && r.filter((x) => x.id !== f.id));
   };
+  const copying = useRef(false); // Doppelklick legt nur eine Kopie an
+  const copyFile = async (f: FileInfo) => {
+    if (copying.current) return;
+    copying.current = true;
+    try {
+      const { file } = await api<{ file: FileInfo }>(`/api/files/${f.id}/copy`, { method: "POST" });
+      notify(t("dashboard.fileCopied", { name: file.name }));
+      // in den Suchergebnissen direkt unter dem Original zeigen
+      setResults((r) => r && r.flatMap((x) => (x.id === f.id ? [x, file] : [x])));
+      await load();
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e), true);
+    } finally {
+      copying.current = false;
+    }
+  };
   const upload = async (files: FileList, categoryId: number | null) => {
     for (const file of Array.from(files)) {
       const content = await file.text();
@@ -194,7 +210,7 @@ export default function Dashboard({ user }: { user: User }) {
                 <span className="sub">{t("dashboard.hits", { count: results.length, query: search.trim() })}</span>
               </div>
               {results.length
-                ? <FileRows files={results} showCategory onDelete={deleteFile} onShare={setSharing} />
+                ? <FileRows files={results} showCategory onCopy={copyFile} onDelete={deleteFile} onShare={setSharing} />
                 : <div className="card-body muted">{t("dashboard.noResults")}</div>}
             </section>
           ) : (
@@ -203,14 +219,14 @@ export default function Dashboard({ user }: { user: User }) {
               {data && data.recent.length === 0 && (
                 <div className="card-body muted">{withLink(t("dashboard.emptyRecent"), "/editor?new=1")}</div>
               )}
-              {data && data.recent.length > 0 && <FileRows files={data.recent} showCategory onDelete={deleteFile} onShare={setSharing} />}
+              {data && data.recent.length > 0 && <FileRows files={data.recent} showCategory onCopy={copyFile} onDelete={deleteFile} onShare={setSharing} />}
             </section>
           )}
 
           {data && data.shared.length > 0 && (
             <section className="card">
               <div className="card-head"><IconShare className="head-ico" /><h3>{t("dashboard.sharedWithMe")}</h3><span className="chip">{data.shared.length}</span></div>
-              <FileRows files={data.shared} showCategory onDelete={deleteFile} onShare={setSharing} />
+              <FileRows files={data.shared} showCategory onCopy={copyFile} onDelete={deleteFile} onShare={setSharing} />
             </section>
           )}
 
@@ -241,7 +257,7 @@ export default function Dashboard({ user }: { user: User }) {
                     )}
                   </div>
                   {list.length
-                    ? <FileRows files={list} onDelete={deleteFile} onShare={setSharing} />
+                    ? <FileRows files={list} onCopy={copyFile} onDelete={deleteFile} onShare={setSharing} />
                     : <div className="card-body muted">{t("dashboard.noQuestionsInCategory")}</div>}
                   <div className="cat-foot">
                     {g.id !== null && <a className="btn small" href={`/editor?new=1&category=${g.id}`}><IconPlus /> {t("dashboard.newQuestion")}</a>}
@@ -276,7 +292,7 @@ function UploadButton({ onFiles }: { onFiles: (f: FileList) => void }) {
   );
 }
 
-function FileRows({ files, showCategory, onDelete, onShare }: { files: FileInfo[]; showCategory?: boolean; onDelete: (f: FileInfo) => void; onShare: (f: FileInfo) => void }) {
+function FileRows({ files, showCategory, onCopy, onDelete, onShare }: { files: FileInfo[]; showCategory?: boolean; onCopy: (f: FileInfo) => void; onDelete: (f: FileInfo) => void; onShare: (f: FileInfo) => void }) {
   const t = useT();
   const locale = useLocale();
   return (
@@ -299,12 +315,15 @@ function FileRows({ files, showCategory, onDelete, onShare }: { files: FileInfo[
             )}
             <span className="file-meta">{f.updatedBy ? `${f.updatedBy} · ` : ""}{relTime(f.updatedAt, locale, t)}</span>
           </a>
-          {f.role === "owner" && (
-            <span className="row-del">
-              <button className="btn ghost small" title={t("dialogs.share.share")} onClick={() => onShare(f)}><IconShare /></button>
-              <button className="btn ghost small danger" title={t("common.delete")} onClick={() => onDelete(f)}><IconTrash /></button>
-            </span>
-          )}
+          <span className="row-del">
+            <button className="btn ghost small" title={t("dashboard.copyFile")} aria-label={t("dashboard.copyFile")} onClick={() => onCopy(f)}><IconCopy /></button>
+            {f.role === "owner" && (
+              <>
+                <button className="btn ghost small" title={t("dialogs.share.share")} onClick={() => onShare(f)}><IconShare /></button>
+                <button className="btn ghost small danger" title={t("common.delete")} onClick={() => onDelete(f)}><IconTrash /></button>
+              </>
+            )}
+          </span>
         </li>
       ))}
     </ul>

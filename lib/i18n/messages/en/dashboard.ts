@@ -30,6 +30,8 @@ export default {
   moreQuestions: "+{count} more",
   categoryCreated: "Category “{name}” created",
   categoryDeleted: "Category deleted",
+  copyFile: "Create a copy of the file",
+  fileCopied: "Copy {name} created",
   fileDeleted: "{name} deleted",
   uploaded: "{name} uploaded",
   overwritten: "{name} overwritten",

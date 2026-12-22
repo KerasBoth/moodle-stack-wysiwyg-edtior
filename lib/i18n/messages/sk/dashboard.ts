@@ -34,6 +34,8 @@ export default {
   moreQuestions: { one: "+{count} ďalšia", few: "+{count} ďalšie", other: "+{count} ďalších" },
   categoryCreated: "Kategória „{name}“ bola vytvorená",
   categoryDeleted: "Kategória bola odstránená",
+  copyFile: "Vytvoriť kópiu súboru",
+  fileCopied: "Kópia {name} bola vytvorená",
   fileDeleted: "{name} bol odstránený",
   uploaded: "{name} bol nahraný",
   overwritten: "{name} bol prepísaný",

@@ -55,7 +55,7 @@ Built with Next.js, React, CodeMirror 6, MathJax 3, JSXGraph and MathLive. The u
 
 ### Workspace
 
-- **Dashboard** with recently edited questions, categories (create, rename, delete), per-category *New question* and *Upload XML*, and search across file and question names.
+- **Dashboard** with recently edited questions, categories (create, rename, delete), per-category *New question* and *Upload XML*, search across file and question names, and a one-click copy of a whole XML file (also of files shared with you).
 - **Save without prompts:** `Ctrl+S` names new questions after their title and numbers duplicates (`-2`, `-3`) instead of overwriting. *Save as …* creates a copy.
 - **Auto-save (optional):** turn on *Save automatically* in the user menu (top right). This is stored in your profile. Questions that have already been saved are then saved about three seconds after each change. New questions still need one manual save. If auto-save hits an error or a conflict, it pauses and never overwrites someone else's changes. It resumes after the next manual save.
 - **Version history:** the last 20 revisions of every file are kept. A run of automatic saves adds at most one revision every 10 minutes, and manually saved states are always kept.

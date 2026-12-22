@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toMaxima } from "@/lib/maxima/print";
 import { type StackQuestion, defaultInput, defaultPrt } from "@/lib/stack/model";
+import { ensureTeacherVariable } from "@/lib/stack/autocreate";
 import { createsCycle, dropFromLinks, readInputLinks, renameInLinks, writeInputLinks } from "@/lib/stack/inputlinks";
 import type { SectionProps } from "../App";
 import { MaximaEditor } from "../editors/CodeEditors";
@@ -94,10 +95,7 @@ export default function InputsSection({ q, update, build }: SectionProps) {
         const prt = nextName("prt", x.prts.map((p) => p.name));
         x.prts.push(defaultPrt(prt, name, taName));
         x.texts.questiontext.text += `\n<p>[[feedback:${prt}]]</p>`;
-        if (!new RegExp(`(^|[^\\w])${taName}\\s*:`).test(x.questionvariables)) {
-          const sep = !x.questionvariables || x.questionvariables.endsWith("\n") ? "" : "\n";
-          x.questionvariables += `${sep}${taName}: 0; /* Musterlösung für ${name} */\n`; // Inhalt (ins XML), nicht übersetzen
-        }
+        ensureTeacherVariable(x, taName, name);
       }
     });
     setOpen([name]);

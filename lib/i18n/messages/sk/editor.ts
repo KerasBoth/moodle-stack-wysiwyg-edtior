@@ -119,6 +119,9 @@ export default {
     notPlaced: "Ešte neumiestnené:",
     insertAtCursor: "Vložiť {tokens} na pozíciu kurzora",
     allPlaced: "Všetky vstupné polia a PRT sú umiestnené",
+    created: "Vytvorené: {names} – skontrolujte odpoveď učiteľa a vyhodnotenie",
+    notDefined: "V texte, ale nevytvorené:",
+    createTitle: "Vytvoriť {name}",
   },
   visual: {
     stackElements: "Prvky STACK",

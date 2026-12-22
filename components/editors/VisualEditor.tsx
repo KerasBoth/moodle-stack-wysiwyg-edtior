@@ -146,15 +146,18 @@ export default function VisualEditor({ value, onChange, minHeight = "300px", lea
     filledView.current = formulaView;
   }, [formulaView]);
 
+  const emitNow = useCallback(() => {
+    window.clearTimeout(timer.current);
+    if (!ref.current) return;
+    const html = unprotect(ref.current, store.current);
+    if (html === lastEmitted.current) return;
+    lastEmitted.current = html;
+    onChange(html);
+  }, [onChange]);
   const emit = useCallback(() => {
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      if (!ref.current) return;
-      const html = unprotect(ref.current, store.current);
-      lastEmitted.current = html;
-      onChange(html);
-    }, 200);
-  }, [onChange]);
+    timer.current = window.setTimeout(emitNow, 200);
+  }, [emitNow]);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -275,11 +278,7 @@ export default function VisualEditor({ value, onChange, minHeight = "300px", lea
     const orig = store.current[i];
     if (onEditGraph && /^\[\[\s*jsxgraph/i.test(orig)) {
       // vorher den aktuellen Stand übernehmen, damit die Position im Text stimmt
-      window.clearTimeout(timer.current);
-      if (ref.current) {
-        const html = unprotect(ref.current, store.current);
-        if (html !== lastEmitted.current) { lastEmitted.current = html; onChange(html); }
-      }
+      emitNow();
       onEditGraph(orig);
       return;
     }
@@ -356,7 +355,7 @@ export default function VisualEditor({ value, onChange, minHeight = "300px", lea
         lang="de"
         style={{ minHeight }}
         onInput={emit}
-        onBlur={emit}
+        onBlur={emitNow} // sofort: Beim Wechsel des Abschnitts wird der Editor gleich danach entfernt
         onKeyUp={refreshActive}
         onMouseUp={refreshActive}
         onPaste={onPaste}

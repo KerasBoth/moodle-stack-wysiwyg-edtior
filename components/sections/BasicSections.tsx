@@ -15,6 +15,7 @@ import JsxBuilder, { type JsxApplyResult } from "../editors/JsxBuilder";
 import { type JsxModel, findJsxBlock, generateJsx } from "@/lib/stack/jsxbuilder";
 import { parseJsxBlock } from "@/lib/stack/jsxparse";
 import { defaultInput } from "@/lib/stack/model";
+import { type MissingItem, type PlaceholderKind, createMissing, itemKey, placeholderAt, undefinedPlaceholders } from "@/lib/stack/autocreate";
 import { EditorFooter, type InsertTokens, type PlaceholderInfo, PlaceholderMenus, TBtn, TGroup, TMenu, Toolbar } from "../editors/TextToolbar";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "../I18nProvider";
@@ -319,8 +320,72 @@ function CasToolbar({ view, lead, end }: { view: React.RefObject<EditorView | nu
   );
 }
 
+/** Platzhalter, in dem der Cursor des Text-Modus steht. */
+function visualPlaceholderAtCaret(): string | null {
+  const sel = document.getSelection();
+  const node = sel?.focusNode;
+  return sel && node?.nodeType === Node.TEXT_NODE ? placeholderAt(node.textContent ?? "", sel.focusOffset) : null;
+}
+
+/**
+ * Legt Eingaben/PRTs zu neu getippten oder eingefügten Platzhaltern an. Solange der Cursor in einem Platzhalter
+ * steht, ist der Name evtl. unfertig (die Klammerergänzung schließt ihn sofort) – angelegt wird beim Verlassen.
+ * Platzhalter, die beim Öffnen schon ohne Eintrag waren (z. B. Eingabe gelöscht), werden nur zum Anlegen angeboten.
+ */
+function useAutoCreate({ uid, value, info, kinds, onCreate, caret }: {
+  uid: string; value: string; info: PlaceholderInfo; kinds: PlaceholderKind[];
+  onCreate?: (items: MissingItem[]) => void; caret: () => string | null;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const [created, setCreated] = useState<string[]>([]);
+  const missing = (text: string) => (onCreate ? undefinedPlaceholders(text, info.inputs.map((i) => i.name), info.prts, kinds) : []);
+  const known = useRef<{ uid: string; keys: Set<string> } | null>(null);
+  if (known.current?.uid !== uid) known.current = { uid, keys: new Set(missing(value).map(itemKey)) };
+  // Neuester Text, auch wenn er noch nicht gerendert ist
+  const latest = useRef(value);
+  latest.current = value;
+
+  const create = (items: MissingItem[]) => {
+    if (!items.length) return;
+    onCreate?.(items);
+    for (const m of items) known.current?.keys.delete(itemKey(m));
+    setCreated(items.map((m) => m.name));
+  };
+  const sync = (leaving: boolean) => {
+    window.clearTimeout(timer.current);
+    const items = missing(latest.current);
+    const keys = known.current!.keys;
+    // Aus dem Text entfernt: Wird der Platzhalter erneut geschrieben, gilt er als neu
+    for (const k of keys) if (!items.some((m) => itemKey(m) === k)) keys.delete(k);
+    const active = !leaving && frame.current?.contains(document.activeElement) ? caret() : null;
+    create(items.filter((m) => !keys.has(itemKey(m)) && itemKey(m) !== active));
+  };
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+  const schedule = () => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => syncRef.current(false), 150);
+  };
+
+  useEffect(() => { setCreated([]); }, [uid]);
+  useEffect(() => {
+    const onSelection = () => { if (frame.current?.contains(document.activeElement)) schedule(); };
+    document.addEventListener("selectionchange", onSelection);
+    return () => { document.removeEventListener("selectionchange", onSelection); window.clearTimeout(timer.current); };
+  }, []);
+
+  return {
+    frame, created, create,
+    orphans: missing(value).filter((m) => known.current!.keys.has(itemKey(m))),
+    changed: (v: string) => { latest.current = v; schedule(); },
+    // Wechsel in ein anderes Fenster ist kein Verlassen des Editors
+    onBlur: () => { if (document.hasFocus()) sync(true); },
+  };
+}
+
 /** Gerahmter CASText-Editor mit Werkzeugleiste, Einfüge-Menüs und Fußzeile (HTML- oder Text-Modus). */
-function CasTextFrame({ value, onChange, minHeight, info, uid, compact, mode, setMode, onGraph, onGraphBlock }: {
+function CasTextFrame({ value, onChange, minHeight, info, uid, compact, mode, setMode, onGraph, onGraphBlock, onCreate, createKinds = ["input", "feedback"] }: {
   value: string; onChange: (v: string) => void; minHeight: string; info: PlaceholderInfo;
   uid: string; compact?: boolean; mode: "html" | "visual";
   /** Ohne setMode steht der Moduswechsel nicht in der Leiste (z. B. im Kartenkopf). */
@@ -329,6 +394,9 @@ function CasTextFrame({ value, onChange, minHeight, info, uid, compact, mode, se
   onGraph?: (cursor: number | null) => void;
   /** Öffnet eine vorhandene Grafik (Originaltext des Blocks), z. B. per Doppelklick im Text-Modus. */
   onGraphBlock?: (block: string) => void;
+  /** Legt Eingaben/PRTs zu Platzhaltern im Text an; ohne Angabe wird nichts angelegt. */
+  onCreate?: (items: MissingItem[]) => void;
+  createKinds?: PlaceholderKind[];
 }) {
   const t = useT();
   const view = useRef<EditorView | null>(null);
@@ -337,6 +405,15 @@ function CasTextFrame({ value, onChange, minHeight, info, uid, compact, mode, se
     if (mode === "html") insertSnippet(view.current, `${tokens.join(" ")}|`);
     else visualInsert.current?.(tokens);
   };
+  const auto = useAutoCreate({
+    uid, value, info, kinds: createKinds, onCreate,
+    caret: () => {
+      if (mode === "visual") return visualPlaceholderAtCaret();
+      const state = view.current?.state;
+      return state ? placeholderAt(state.doc.toString(), state.selection.main.head) : null;
+    },
+  });
+  const change = (v: string) => { onChange(v); auto.changed(v); };
   const hasPlaceholders = info.inputs.length + info.prts.length > 0;
   const graphBtn = onGraph && (
     <TBtn title={t("sections.text.graphTitle")}
@@ -349,18 +426,21 @@ function CasTextFrame({ value, onChange, minHeight, info, uid, compact, mode, se
     : undefined;
   const end = setMode && <EditorModeSwitch small mode={mode} setMode={setMode} />;
   return (
-    <div className={`textframe${compact ? " compact" : ""}`}>
+    <div ref={auto.frame} onBlur={auto.onBlur} className={`textframe${compact ? " compact" : ""}`}>
       {mode === "html" ? (
         <>
           <CasToolbar view={view} lead={lead} end={end} />
-          <CasTextEditor value={value} onChange={onChange} minHeight={minHeight} compact={compact} onView={(v) => { view.current = v; }} />
+          <CasTextEditor value={value} onChange={change} minHeight={minHeight} compact={compact} onView={(v) => { view.current = v; }} />
         </>
       ) : (
-        <VisualEditor key={uid} value={value} onChange={onChange} minHeight={minHeight} lead={lead} end={end}
+        <VisualEditor key={uid} value={value} onChange={change} minHeight={minHeight} lead={lead} end={end}
           onInsertApi={(fn) => { visualInsert.current = fn; }}
           onEditGraph={onGraphBlock} />
       )}
-      {(!compact || hasPlaceholders) && <EditorFooter info={info} text={value} insert={insert} legend={!compact} />}
+      {(!compact || hasPlaceholders || onCreate) && (
+        <EditorFooter info={info} text={value} insert={insert} legend={!compact}
+          orphans={auto.orphans} onCreate={(m) => auto.create([m])} created={auto.created} />
+      )}
     </div>
   );
 }
@@ -457,7 +537,7 @@ export function QuestionTextSection({ q, update }: SectionProps) {
         </div>
       )}
       <CasTextFrame uid={q.uid} value={q.texts.questiontext.text} onChange={(v) => update((x) => { x.texts.questiontext.text = v; })}
-        minHeight="460px" info={info} mode={mode} setMode={setMode} onGraph={openGraph}
+        minHeight="460px" info={info} onCreate={(items) => update((x) => createMissing(x, items))} mode={mode} setMode={setMode} onGraph={openGraph}
         onGraphBlock={(src) => openGraphBlock(src, text.indexOf(src) >= 0 ? text.indexOf(src) + src.length : text.length)} />
       {graph && (
         <JsxBuilder initial={graph.initial} notice={graph.notice} onClose={() => setGraph(null)} onApply={applyGraph}
@@ -495,7 +575,8 @@ function FeedbackCard({ q, update, field }: Pick<SectionProps, "q" | "update"> &
       </div>
       <div className="card-body">
         <CasTextFrame uid={`${q.uid}-${field.key}`} mode={mode} value={q.texts[field.key].text}
-          onChange={(v) => update((x) => { x.texts[field.key].text = v; })} minHeight={minHeight} info={info} compact />
+          onChange={(v) => update((x) => { x.texts[field.key].text = v; })} minHeight={minHeight} info={info} compact
+          createKinds={["feedback"]} onCreate={field.key === "specificfeedback" ? (items) => update((x) => createMissing(x, items)) : undefined} />
       </div>
     </div>
   );

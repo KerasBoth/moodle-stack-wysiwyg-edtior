@@ -120,6 +120,9 @@ export default {
     notPlaced: "Pas encore placés :",
     insertAtCursor: "Insérer {tokens} à la position du curseur",
     allPlaced: "Tous les champs de réponse et PRT sont placés",
+    created: "Créé : {names} – veuillez vérifier la réponse de l’enseignant et l’évaluation",
+    notDefined: "Dans le texte, mais non définis :",
+    createTitle: "Créer {name}",
   },
   visual: {
     stackElements: "Éléments STACK",

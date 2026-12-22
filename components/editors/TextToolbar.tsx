@@ -4,6 +4,7 @@
 // gruppierte Buttons, Einfüge-Menüs für Eingaben/Feedback mit Nutzungsstatus und eine Fußzeile.
 
 import { useEffect, useRef, useState } from "react";
+import { type MissingItem, itemKey } from "@/lib/stack/autocreate";
 import { useT } from "../I18nProvider";
 import { IconCheck, IconDown, IconInput, IconTree } from "../icons";
 
@@ -120,13 +121,19 @@ export function PlaceholderMenus({ info, text, insert }: { info: PlaceholderInfo
 }
 
 /** Fußzeile: Farblegende und Platzhalter, die im Text noch fehlen (per Klick einfügen). */
-export function EditorFooter({ info, text, insert, legend = true }: { info: PlaceholderInfo; text: string; insert: InsertTokens; legend?: boolean }) {
+export function EditorFooter({ info, text, insert, legend = true, orphans = [], onCreate, created = [] }: {
+  info: PlaceholderInfo; text: string; insert: InsertTokens; legend?: boolean;
+  /** Platzhalter im Text ohne Eingabe bzw. PRT (per Klick anlegen). */
+  orphans?: MissingItem[]; onCreate?: (item: MissingItem) => void;
+  /** Namen der zuletzt automatisch angelegten Eingaben und PRTs. */
+  created?: string[];
+}) {
   const t = useT();
   const usedIn = usedSet(text + (info.otherText ?? ""), "input");
   const usedFb = usedSet(text + (info.otherText ?? ""), "feedback");
   const missIn = info.inputs.map((i) => i.name).filter((n) => !usedIn.has(n)).sort(natural);
   const missFb = info.prts.filter((p) => !usedFb.has(p)).sort(natural);
-  if (!legend && !missIn.length && !missFb.length) return null;
+  if (!legend && !missIn.length && !missFb.length && !orphans.length && !created.length) return null;
   return (
     <div className="tfoot">
       {legend && (
@@ -136,6 +143,16 @@ export function EditorFooter({ info, text, insert, legend = true }: { info: Plac
           <span><i className="sw sw-expr" />{t("editor.toolbar.legendExpr")}</span>
           <span><i className="sw sw-math" />{t("editor.toolbar.legendMath")}</span>
           <span><i className="sw sw-block" />{t("editor.toolbar.legendBlock")}</span>
+        </div>
+      )}
+      {created.length > 0 && <div className="missing complete" role="status"><IconCheck /> {t("editor.toolbar.created", { names: created.join(", ") })}</div>}
+      {orphans.length > 0 && (
+        <div className="missing">
+          <span className="missing-label">{t("editor.toolbar.notDefined")}</span>
+          {orphans.map((o) => (
+            <button key={itemKey(o)} type="button" className={`tok tok-${o.kind} add`} title={t("editor.toolbar.createTitle", { name: o.name })}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => onCreate?.(o)}>+ {o.name}</button>
+          ))}
         </div>
       )}
       {missIn.length + missFb.length > 0 ? (
@@ -150,7 +167,7 @@ export function EditorFooter({ info, text, insert, legend = true }: { info: Plac
               onMouseDown={(e) => e.preventDefault()} onClick={() => insert([`[[feedback:${n}]]`])}>+ {n}</button>
           ))}
         </div>
-      ) : (info.inputs.length + info.prts.length > 0 && <div className="missing complete"><IconCheck /> {t("editor.toolbar.allPlaced")}</div>)}
+      ) : (info.inputs.length + info.prts.length > 0 && !orphans.length && <div className="missing complete"><IconCheck /> {t("editor.toolbar.allPlaced")}</div>)}
     </div>
   );
 }

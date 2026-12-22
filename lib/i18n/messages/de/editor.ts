@@ -119,6 +119,9 @@ export default {
     notPlaced: "Noch nicht platziert:",
     insertAtCursor: "{tokens} an der Cursorposition einfügen",
     allPlaced: "Alle Eingaben und PRTs sind platziert",
+    created: "Neu angelegt: {names} – bitte Musterlösung und Auswertung prüfen",
+    notDefined: "Im Text, aber nicht angelegt:",
+    createTitle: "{name} anlegen",
   },
   visual: {
     stackElements: "STACK-Elemente",

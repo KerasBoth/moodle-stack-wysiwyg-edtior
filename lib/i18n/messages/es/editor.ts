@@ -119,6 +119,9 @@ export default {
     notPlaced: "Aún sin colocar:",
     insertAtCursor: "Insertar {tokens} en la posición del cursor",
     allPlaced: "Todos los campos de respuesta y PRT están colocados",
+    created: "Creado: {names}. Compruebe la respuesta del profesor y la evaluación",
+    notDefined: "En el texto, pero sin definir:",
+    createTitle: "Crear {name}",
   },
   visual: {
     stackElements: "Elementos STACK",
